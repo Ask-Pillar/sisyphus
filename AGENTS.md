@@ -20,12 +20,12 @@ sisyphus/
 ├── src/sisyphus/
 │   ├── memory/            ← 记忆核心：store / retrieval / context / trigger / tokenize / cli / moc ...
 │   ├── server/
-│   │   ├── mcp.py         ← MCP stdio server（14 个工具）
+│   │   ├── mcp.py         ← MCP stdio server（15 个工具）
 │   │   └── hook_context.py← 插件后端：stdin JSON → stdout 单行 JSON 上下文块
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（461 passed）
+├── tests/                 ← pytest 回归测试（477 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -62,12 +62,17 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 ├── MOC.md                     ← 主题分组索引（MocGenerator 生成；store.list 不解析它）
 ├── operations.jsonl           ← 内容变更日志（仅 create/update/delete，recall 不写）
 └── cache/turn_state.json      ← 插件 hook 状态：按 session 存 turn/backoff/上次上下文块
+
+~/.omo/sessions/               ← 原始会话归档（每日 YYYY-MM-DD.md + .archive-state.json 幂等状态）
+- 插件每次 context hook 把精简消息传给 hook_context → 已完成轮次（idle / 下一条用户消息 / finish=stop）幂等归档。
+- 只归档 user+assistant 的可见文本（不含 reasoning/tool/synthetic）；`.archive-state.json` 按 session+消息 id 去重，上限 5000 条。
+- 检索：MCP `search_sessions(query, limit, days)` 或 `python3 -m sisyphus.memory.session_log search <query>`（留空返回最近轮次）。
 ```
 
 - 检索默认走确定性词法路径（零第三方依赖）：`tokenize.py` 保留连字符标识符与点分版本号（如 `dsh-opencode-bridge`、`v2.6.6`），中文 bigram，无 `jieba`/`torch` 依赖。
 - `require_match=True`（MCP/CLI/自动注入使用）在全量 raw+refined 中做关键词过滤后用 BM25（真实词频 + 标题/标签加权）排序，零重叠返回空，不为未返回条目写 recall 统计。
 - `record_recall` 只更新 `recall_count`/`last_recalled_at`，不碰 `updated_at`、INDEX 或 `operations.jsonl`。
-- 自动注入路径：OpenCode V2 `plugins` → `integrations/opencode-plugin/index.mjs`（`ctx.session.hook("context")`，按 `(sessionID, 用户消息 id)` 在 JS 内存缓存 Promise）→ `python3 -m sisyphus.server.hook_context`。同一条用户消息的工具续跑复用缓存块，不重复起子进程。
+- 自动注入路径：OpenCode V2 `plugins` → `integrations/opencode-plugin/index.mjs`（`ctx.session.hook("context")`，按 `(sessionID, 用户消息 id, 消息签名)` 在 JS 内存缓存 Promise；签名含新消息时重新调用以触发归档）→ `python3 -m sisyphus.server.hook_context`。同一条用户消息的工具续跑复用缓存块，不重复起子进程。
 
 ## OpenCode 集成（已配置并实测）
 
@@ -80,7 +85,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 461 passed
+python3 -m pytest -q          # 当前 477 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。

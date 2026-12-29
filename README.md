@@ -38,18 +38,20 @@ Sisyphus:  Personal  → 4池    → BM25  → Decay → BCE  → MMR  → rate/
 python3 -m sisyphus.server.hook_context   # stdin JSON → stdout 单行 JSON {context, turn, cached, ...}
 ```
 
-- 按 `(sessionID, 用户消息 id)` 在 JS 内存缓存检索 Promise，工具续跑复用同一 `<sisyphus_context>` 块且不重复起子进程。
+- 按 `(sessionID, 用户消息 id, 消息签名)` 在 JS 内存缓存检索 Promise，工具续跑复用同一 `<sisyphus_context>` 块且不重复起子进程。
+- 每次 hook 把精简后的对话消息传给 Python：已完成轮次（idle / 下一条用户消息 / finish=stop）幂等归档到 `~/.omo/sessions/YYYY-MM-DD.md`，只用可见文本，不含 reasoning/tool 噪声；同一消息 id 不重复写入。
 - 状态持久化在 `<memory>/cache/turn_state.json`（按 `last_query_hash` 幂等缓存、7 天 TTL、flock + 原子替换）。
 - 配置见 `~/.config/opencode/opencode.json` 的 `plugins`（目录路径）与 `mcp.servers.sisyphus`（`protocol: "legacy"`）。
 - hook 失败静默降级（超时 5s），不影响模型请求；不自动跑 LLM 抽取沉淀。
 
 ## MCP 工具
 
-`python3 -m sisyphus.server.mcp`（stdio，14 个工具）：
+`python3 -m sisyphus.server.mcp`（stdio，15 个工具）：
 
 | 工具 | 功能 |
 |------|------|
 | search_memory | 检索记忆，返回带 id/完整 content 的结果与 `<sisyphus_context>` 块 |
+| search_sessions | 搜索原始会话归档 `~/.omo/sessions`（具体经过/报错原文，留空返回最近轮次） |
 | get_memory | 按 id 取单条全文 |
 | get_context | 按 query 生成 `<sisyphus_context>` 上下文块 |
 | write_memory | 写入记忆（同名同类型去重返回已有 id，`update_existing=True` 才覆盖） |
@@ -70,11 +72,11 @@ python3 -m sisyphus.server.hook_context   # stdin JSON → stdout 单行 JSON {c
 - **MemoryStore**: 文件式存储（`SISYPHUS_MEMORY_DIR` 可覆盖路径）；`record_recall` 只改 recall 统计，不脏库、不写操作日志。
 - **KnowledgeBase**: SQLite FTS5 分块（500 词/chunk）。
 - **多池适配**: `~/.omo/{personal,projects,knowledge,shared}/`（`unified.py`，与主记忆库分离）。
-- **Session 日志**: `~/.omo/sessions/{date}.md`
+- **Session 日志**: `~/.omo/sessions/{date}.md` — 已完成的 user+assistant 轮次（插件自动归档，`.archive-state.json` 按消息 id 幂等去重），用 `search_sessions` 或 `python3 -m sisyphus.memory.session_log search <query>` 检索。
 
 ## 测试
 
-461 测试全通过（`cd sisyphus && python3 -m pytest -q`）。模块覆盖：
+477 测试全通过（`cd sisyphus && python3 -m pytest -q`）。模块覆盖：
 
 | 模块 | 测试 |
 |------|------|
@@ -83,6 +85,7 @@ python3 -m sisyphus.server.hook_context   # stdin JSON → stdout 单行 JSON {c
 | trigger | 60 样本准确率 + overlap coefficient 话题切换 |
 | context / hook | `before_turn` 单块输出 + `hook_context` 幂等缓存 + OpenCode 插件注入 |
 | mcp | stdio 工具 schema、去重、`created/updated`、query 生效 |
+| session_log | 已完成轮次筛选、幂等归档、日期分文件、原始会话检索、插件透传归档 |
 | knowledge / unified / pipeline | 导入搜索、跨池多样性、流水线睡眠 |
 
 ## 文档
