@@ -12,10 +12,10 @@ Sisyphus:  Personal  → 4池    → BM25  → Decay → BCE  → MMR  → rate/
 | 层级 | 实现 |
 |------|------|
 | 用户画像 | Personal Memory (偏好/习惯/反馈) |
-| 物料池 | personal / project / knowledge / shared 四池 |
-| 召回 | BM25 + FTS5 + Tree Browse |
-| 粗排 | Decay Score (半衰期 180 天) + recall_count 加权 |
-| 精排 | BCE Reranker (同 topic 8+ 自动激活) |
+| 物料池 | personal / project / knowledge / shared 四池（`unified.py`）；主记忆库 `~/.omo/memory/` |
+| 召回 | BM25 + FTS5 + Tree Browse（零依赖 `tokenize.py`） |
+| 粗排 | `require_match=True` 走全量关键词过滤 + BM25（真实词频 + 标题/标签 2x 加权）；`decay_score`（半衰期 180 天）仅作有界 tie-breaker |
+| 精排 | BCE Reranker (同 topic 8+ 且 torch/transformers 可用时自动激活) |
 | 重排 | DiversityReranker (类型配额 + MMR) |
 | 反馈 | rate_memory(1-5) + dismiss_memory |
 | 反茧房 | Forgotten Gems (10% 轮转) + 多样性保底 + 对立观点 |
@@ -27,42 +27,63 @@ Sisyphus:  Personal  → 4池    → BM25  → Decay → BCE  → MMR  → rate/
 | 级别 | 方式 | 延迟 |
 |------|------|------|
 | L0 | 信号词正则（记住/之前/recall） | < 1ms |
-| L1 | 周期性触发 + 话题切换检测 | < 5ms |
+| L1 | 周期性触发 + 话题切换检测（overlap coefficient） | < 5ms |
 | L2 | 指数退避（连续无命中跳过） | 0ms |
+
+## 自动注入（OpenCode V2）
+
+`integrations/opencode-plugin/` 是零依赖 OpenCode 本地插件，通过 `ctx.session.hook("context")` 在每个新用户消息时调用：
+
+```
+python3 -m sisyphus.server.hook_context   # stdin JSON → stdout 单行 JSON {context, turn, cached, ...}
+```
+
+- 按 `(sessionID, 用户消息 id)` 在 JS 内存缓存检索 Promise，工具续跑复用同一 `<sisyphus_context>` 块且不重复起子进程。
+- 状态持久化在 `<memory>/cache/turn_state.json`（按 `last_query_hash` 幂等缓存、7 天 TTL、flock + 原子替换）。
+- 配置见 `~/.config/opencode/opencode.json` 的 `plugins`（目录路径）与 `mcp.servers.sisyphus`（`protocol: "legacy"`）。
+- hook 失败静默降级（超时 5s），不影响模型请求；不自动跑 LLM 抽取沉淀。
 
 ## MCP 工具
 
+`python3 -m sisyphus.server.mcp`（stdio，14 个工具）：
+
 | 工具 | 功能 |
 |------|------|
-| search_memory | 检索记忆 |
-| write_memory | 记录记忆 |
+| search_memory | 检索记忆，返回带 id/完整 content 的结果与 `<sisyphus_context>` 块 |
+| get_memory | 按 id 取单条全文 |
+| get_context | 按 query 生成 `<sisyphus_context>` 上下文块 |
+| write_memory | 写入记忆（同名同类型去重返回已有 id，`update_existing=True` 才覆盖） |
+| list_memories | 列出记忆 |
+| memory_stats | 记忆库统计 |
+| delete_memory | 软删除记忆 |
 | rate_memory | 评分 1-5 |
 | dismiss_memory | 屏蔽记忆 |
+| run_pipeline | 离线巩固流水线 |
 | import_memories | 导入 md/jsonl |
 | import_knowledge | 导入文档到知识库 |
 | switch_scope | 切换检索范围 |
 | list_pools | 列出所有池 |
-| run_pipeline | 离线巩固流水线 |
 
 ## 存储
 
-- **MemoryStore**: SQLite + FTS5（自动从 Markdown 文件迁移）
-- **KnowledgeBase**: SQLite FTS5 分块（500 词/chunk）
+- **真实记忆库**: `~/.omo/memory/` — Markdown + YAML frontmatter（raw `mem_*.md` + refined `ref_*.md` + `INDEX.md` + `MOC.md` + `operations.jsonl` + `cache/turn_state.json`）。
+- **MemoryStore**: 文件式存储（`SISYPHUS_MEMORY_DIR` 可覆盖路径）；`record_recall` 只改 recall 统计，不脏库、不写操作日志。
+- **KnowledgeBase**: SQLite FTS5 分块（500 词/chunk）。
+- **多池适配**: `~/.omo/{personal,projects,knowledge,shared}/`（`unified.py`，与主记忆库分离）。
 - **Session 日志**: `~/.omo/sessions/{date}.md`
-- **目录结构**: `~/.omo/{personal,projects,knowledge,shared}/`
 
 ## 测试
 
-408 测试全通过。模块覆盖：
+461 测试全通过（`cd sisyphus && python3 -m pytest -q`）。模块覆盖：
 
 | 模块 | 测试 |
 |------|------|
-| store | CRUD + 软删除 + 迁移 |
-| trigger | 60 样本准确率 |
-| retrieval | 衰减 + 排序 + 路径路由 |
-| knowledge | 导入 + 搜索 + 批处理 |
-| unified | 跨池检索 + 多样性 |
-| pipeline | 流水线 + 睡眠 |
+| store | CRUD + 软删除 + 迁移 + recall 统计不脏库 |
+| tokenize / retrieval | 版本号/连字符分词 + BM25 词频 + 相关性过滤 + 路径路由 |
+| trigger | 60 样本准确率 + overlap coefficient 话题切换 |
+| context / hook | `before_turn` 单块输出 + `hook_context` 幂等缓存 + OpenCode 插件注入 |
+| mcp | stdio 工具 schema、去重、`created/updated`、query 生效 |
+| knowledge / unified / pipeline | 导入搜索、跨池多样性、流水线睡眠 |
 
 ## 文档
 
@@ -70,4 +91,4 @@ Sisyphus:  Personal  → 4池    → BM25  → Decay → BCE  → MMR  → rate/
 |------|------|
 | `docs/ROADMAP-v2.md` | 项目规划 + 4 阶段路线图 |
 | `docs/ADDR-*.md` | 架构决策记录 |
-| `AGENTS.md` | AI Agent 使用规范 |
+| `AGENTS.md` | AI Agent 使用规范（结构、集成、测试纪律） |

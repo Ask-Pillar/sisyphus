@@ -13,32 +13,31 @@ OpenClaw (multi-channel gateway + plugin architecture) and Hermes Agent
 ```
 sisyphus/
 ├── AGENTS.md              ← This file: project guide for AI agents
+├── README.md              ← 架构、MCP 工具、存储说明
 ├── pyproject.toml
+├── integrations/
+│   └── opencode-plugin/   ← OpenCode V2 本地插件（零依赖 .mjs），自动注入 <sisyphus_context>
 ├── src/sisyphus/
-│   ├── memory/            ← Persistent memory system (current focus)
-│   │   ├── store.py       ← File-based memory store (INDEX.md + topics)
-│   │   ├── recall.py      ← Retrieval (LLM-powered, then semantic)
-│   │   ├── extraction.py  ← Background extraction agent
-│   │   └── cli.py         ← CLI interface
-│   └── skill/             ← Skill auto-generation (future)
-├── tests/
-│   ├── conftest.py
-│   └── test_store.py
-└── docs/
-    ├── ADR-001-memory-architecture.md
-    ├── research-openclaw.md
-    └── research-hermes.md
+│   ├── memory/            ← 记忆核心：store / retrieval / context / trigger / tokenize / cli / moc ...
+│   ├── server/
+│   │   ├── mcp.py         ← MCP stdio server（14 个工具）
+│   │   └── hook_context.py← 插件后端：stdin JSON → stdout 单行 JSON 上下文块
+│   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
+│   ├── cli/               ← tree_cmd 等辅助 CLI
+│   └── pipeline/          ← 离线睡眠巩固
+├── tests/                 ← pytest 回归测试（461 passed）
+└── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
 ## Development Principles
 
 1. **TDD**: Red → Green → Refactor. Tests first, always.
 2. **Small steps**: One capability per iteration.
-3. **Simple over smart**: Files over databases, LLM over vector stores.
-4. **Public repo**: Code in GitHub, data in `.omo/` (gitignored).
+3. **Simple over smart**: Files over databases, deterministic stdlib retrieval by default.
+4. **Public repo**: Code in GitHub, data in `~/.omo/` (gitignored).
 5. **Small commits**: Each logical step gets its own commit. No bulk commits spanning unrelated changes.
-6. **Test data preserved**: Growth test results, benchmark runs, and gate reports go into `docs/` as dated reports (MD + HTML).
-7. **Per-step verification**: After every feature commit, re-run `pytest` (≥ passed count must not drop) and gate test. Results recorded in commit message or follow-up commit.
+6. **Test data preserved**: Growth test results, benchmark runs, and gate reports go into `docs/` as dated reports (MD + HTML). Do not touch the 3 untracked HTML files (`docs/BUILD-PLAN.html`, `docs/KNOWLEDGE-PLAN.html`, `docs/NEXUS-QUICKSTART.html`) unless asked.
+7. **Per-step verification**: After every commit, re-run `python3 -m pytest -q` (from `sisyphus/`) and ensure passed count never drops. Results recorded in commit message.
 
 ## Commit Convention
 
@@ -53,24 +52,46 @@ Types: `feat`, `fix`, `refactor`, `test`, `docs`, `verify`
 Each commit must leave the tree in a working state (all tests green).
 Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify` commit if not included in the feature commit.
 
-## Memory Architecture (v0.1)
+## Memory Architecture (actual, 2026-12)
 
 ```
-~/.omo/memory/
-├── INDEX.md              ← Always loaded: table of contents
-├── project-context.md    ← Topic file (on-demand)
-├── decisions.md          ← Topic file (on-demand)
-└── lessons.md            ← Topic file (on-demand)
+~/.omo/memory/                 ← 真实记忆库（由 SISYPHUS_MEMORY_DIR 覆盖）
+├── mem_*.md                   ← RAW 记忆（YAML frontmatter + 正文）
+├── ref_*.md                   ← Refined 反思/提炼记忆
+├── INDEX.md                   ← 扁平索引（store 自动重建）
+├── MOC.md                     ← 主题分组索引（MocGenerator 生成；store.list 不解析它）
+├── operations.jsonl           ← 内容变更日志（仅 create/update/delete，recall 不写）
+└── cache/turn_state.json      ← 插件 hook 状态：按 session 存 turn/backoff/上次上下文块
 ```
 
-Inspired by Claude Code's file-based memory + Hermes Agent's frozen snapshot.
-See `docs/ADR-001-memory-architecture.md` for full rationale.
+- 检索默认走确定性词法路径（零第三方依赖）：`tokenize.py` 保留连字符标识符与点分版本号（如 `dsh-opencode-bridge`、`v2.6.6`），中文 bigram，无 `jieba`/`torch` 依赖。
+- `require_match=True`（MCP/CLI/自动注入使用）在全量 raw+refined 中做关键词过滤后用 BM25（真实词频 + 标题/标签加权）排序，零重叠返回空，不为未返回条目写 recall 统计。
+- `record_recall` 只更新 `recall_count`/`last_recalled_at`，不碰 `updated_at`、INDEX 或 `operations.jsonl`。
+- 自动注入路径：OpenCode V2 `plugins` → `integrations/opencode-plugin/index.mjs`（`ctx.session.hook("context")`，按 `(sessionID, 用户消息 id)` 在 JS 内存缓存 Promise）→ `python3 -m sisyphus.server.hook_context`。同一条用户消息的工具续跑复用缓存块，不重复起子进程。
+
+## OpenCode 集成（已配置并实测）
+
+- MCP 配置在 `~/.config/opencode/opencode.json` 的 `mcp.servers.sisyphus`：`type: "local"`，`command` 为绝对路径数组，环境变量键名 `environment`，`protocol: "legacy"`（2024-11-05 握手），`SISYPHUS_MEMORY_DIR=/Users/landon/.omo/memory`。
+- 本地插件配置在同文件顶层 `plugins: [{package: "<本仓库>/integrations/opencode-plugin", options: {pythonBin, pythonPath, memoryDir, timeoutMs}}]`。`package` 必须是目录；插件默认导出 `{id, async setup(ctx)}`，不依赖 `@opencode/plugin`。
+- 关键版本差异：OpenCode v2.6.6 的 `context` hook 里 `event.messages` 元素为 `{id, role: "user", content: [{type: "text", text: "..."}]}`，兼容 `{type: "user", text}` 写法；注入用 `event.system.push({type: "text", text})`。
+- 旧字段 `plugin`（单数）与 `~/.config/opencode/mcp.json` 属 V1，V2 不读后者但仍处理前者；不要用 `src/sisyphus/agent/hooks.py` 做默认自动钩子（它指向 `~/.omo/personal` 旧池）。
+
+## 测试
+
+```
+cd /Users/landon/PycharmProjects/workspace/sisyphus
+python3 -m pytest -q          # 当前 461 passed
+```
+
+- 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。
+- 运行 MCP / hook 必须用 `/Library/Frameworks/Python.framework/Versions/3.14/bin/python3`（系统 `/usr/bin/python3` 缺 `pyyaml`）。
+- 写入记忆遵守：只写已验证内容；长效 `lesson`/`pattern`/`decision` 与临时状态（PID、进度）分离；写前先检索去重；同名同类型 `write_memory` 默认返回已有条目，仅 `update_existing=True` 覆盖。
 
 ## Evolution Roadmap
 
-- v0.1 — File store + INDEX + CRUD ← **now**
-- v0.2 — LLM-powered recall (semantic, not keyword)
-- v0.3 — Background extraction agent
-- v0.4 — Frozen snapshot → system prompt injection
-- v0.5 — Lightweight semantic search
+- v0.1 — File store + INDEX + CRUD ← 已完成
+- v0.2 — LLM-powered recall（可选，当前默认确定性词法检索）
+- v0.3 — Background extraction agent（自动沉淀默认关闭，避免写入未验证内容）
+- v0.4 — Frozen snapshot → system prompt injection ← OpenCode 插件已实现
+- v0.5 — Lightweight semantic search（可选，无 numpy/torch 时不可用）
 - v0.6 — Skill auto-generation from patterns
