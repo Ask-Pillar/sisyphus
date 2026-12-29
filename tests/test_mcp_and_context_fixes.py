@@ -167,3 +167,21 @@ def test_entry_elides_middle_keeps_tail_and_real_importance():
     assert "importance=0\n" not in out
     assert "开头结论" in out and "结尾铁律：必须 git init。" in out
     assert "get_memory" in out
+
+
+def test_mcp_initialize_instructions_guide_proactive_retrieval(tmp_path):
+    import subprocess, sys, os, json
+    from pathlib import Path as _P
+    repo = _P(__file__).resolve().parent.parent
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(repo / "src")
+    env["SISYPHUS_MEMORY_DIR"] = str(tmp_path / "mem")
+    proc = subprocess.run(
+        [sys.executable, "-m", "sisyphus.server.mcp"],
+        input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}) + "\n",
+        capture_output=True, text=True, env=env, timeout=15,
+    )
+    out = json.loads(proc.stdout.splitlines()[0])
+    instr = out["result"]["instructions"]
+    assert "search_memory" in instr and "get_context" in instr and "search_sessions" in instr
+    assert "忽略" in instr
