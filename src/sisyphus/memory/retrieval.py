@@ -585,14 +585,14 @@ def _filter_by_keyword(memories: List[Memory], query: str, min_score: float = 0.
 
 
 def _update_recall_count(store: MemoryStore, memory: Memory, now: datetime):
-    """Increment recall count and update timestamp, then persist."""
-    memory.recall_count += 1
-    memory.last_recalled_at = now.isoformat()
-    store.update(
-        memory.id,
-        recall_count=memory.recall_count,
-        last_recalled_at=memory.last_recalled_at,
-    )
+    """Increment recall count and timestamp without dirtying content/index state."""
+    updated = store.record_recall(memory.id, now.isoformat())
+    if updated is not None:
+        memory.recall_count = updated.recall_count
+        memory.last_recalled_at = updated.last_recalled_at
+    else:
+        memory.recall_count += 1
+        memory.last_recalled_at = now.isoformat()
 
 
 class EmbeddingCache:

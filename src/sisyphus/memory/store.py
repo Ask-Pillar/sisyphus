@@ -203,6 +203,16 @@ class MemoryStore:
         self._log_operation("update", mem)
         return mem
 
+    def record_recall(self, mem_id: str, last_recalled_at: str = "") -> Optional[Memory]:
+        """Increment recall stats without touching updated_at, INDEX, dirty flag or op log."""
+        mem = self.get(mem_id)
+        if mem is None:
+            return None
+        mem.recall_count = (mem.recall_count or 0) + 1
+        mem.last_recalled_at = last_recalled_at or _now()
+        self._write_topic(mem)
+        return mem
+
     def delete(self, mem_id: str) -> bool:
         """Soft delete: mark as deleted without removing the file."""
         mem = self.get(mem_id)

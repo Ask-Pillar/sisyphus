@@ -29,7 +29,9 @@ from sisyphus.memory.retrieval import ContextRetriever
 from sisyphus.memory.retrieval import BM25Ranker
 from sisyphus.pipeline.sleep import SleepPipeline
 
-STORE_PATH = Path.home() / ".omo" / "memory"
+import os
+
+STORE_PATH = Path(os.environ.get("SISYPHUS_MEMORY_DIR", str(Path.home() / ".omo" / "memory")))
 
 _store = None
 _refined = None

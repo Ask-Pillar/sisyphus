@@ -11,16 +11,22 @@ from sisyphus.memory.log import LogStore
 from sisyphus.memory.subagent import SubagentLauncher
 
 
+def _memory_dir() -> Path:
+    import os
+    env_dir = os.environ.get("SISYPHUS_MEMORY_DIR")
+    return Path(env_dir).expanduser() if env_dir else Path.home() / ".omo" / "memory"
+
+
 def _base() -> Path:
-    return Path.home() / ".omo"
+    return _memory_dir().parent
 
 
 def _store() -> MemoryStore:
-    return MemoryStore(base_path=_base() / "memory")
+    return MemoryStore(base_path=_memory_dir())
 
 
 def _refined_store() -> RefinedStore:
-    return RefinedStore(base_path=_base() / "memory")
+    return RefinedStore(base_path=_memory_dir())
 
 
 def _log_store() -> LogStore:
