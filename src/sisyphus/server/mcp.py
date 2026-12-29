@@ -129,6 +129,25 @@ def _handle_context(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"context": _format_context(results, max_chars), "results": items, "count": len(items)}
 
 
+def _handle_search_sessions(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Search the raw session archive (completed OpenCode turns)."""
+    from sisyphus.memory.session_log import search_sessions
+
+    query = args.get("query", "") or ""
+    try:
+        limit = int(args.get("limit", 5))
+    except Exception:
+        limit = 5
+    days = args.get("days")
+    if days is not None:
+        try:
+            days = int(days)
+        except Exception:
+            days = None
+    results = search_sessions(query, limit=limit, days=days)
+    return {"results": results, "count": len(results)}
+
+
 def _handle_stats(args: Dict[str, Any]) -> Dict[str, Any]:
     _setup()
     all_mems = _store.list()
@@ -278,6 +297,17 @@ TOOLS: Dict[str, Dict[str, Any]] = {
             },
         },
     },
+    "search_sessions": {
+        "description": "搜索原始会话归档（~/.omo/sessions 下的历史对话轮次），用于查当时具体经过、报错原文或做法；完整轮次由插件自动归档",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "搜索关键词；留空返回最近的归档轮次"},
+                "limit": {"type": "integer", "description": "返回条数上限（默认 5）"},
+                "days": {"type": "integer", "description": "只看最近 N 天（可选）"},
+            },
+        },
+    },
     "get_context": {
         "description": "按 query 检索相关记忆并返回 <sisyphus_context> 上下文字符串与带 id 的结果列表",
         "inputSchema": {
@@ -393,6 +423,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
 HANDLERS: Dict[str, Callable] = {
     "write_memory": _handle_write,
     "search_memory": _handle_search,
+    "search_sessions": _handle_search_sessions,
     "get_context": _handle_context,
     "memory_stats": _handle_stats,
     "get_memory": _handle_get,
@@ -426,6 +457,7 @@ def _handle_request(msg: Dict[str, Any]):
                 "protocolVersion": "2024-11-05",
                 "serverInfo": {"name": "sisyphus-memory", "version": "1.0"},
                 "capabilities": {"tools": {}},
+                "instructions": "Sisyphus 长期记忆服务：search_memory 查精选记忆，search_sessions 查原始会话归档（具体经过/报错原文），write_memory 记录已验证的长效经验（不要写 PID、进度、端口等易变状态）。",
             },
         })
         return

@@ -81,8 +81,14 @@ def compute_hook_context(
     max_chars: int = 3500,
     store_dir: Optional[Path] = None,
     prev_user_message: Optional[str] = None,
+    messages: Optional[list] = None,
+    sessions_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Compute (or fetch cached) context block for a given session turn."""
+    """Compute (or fetch cached) context block for a given session turn.
+
+    When OpenCode supplies ``messages``, completed turns are first archived
+    (idempotently) to the raw session log so later sessions can search them.
+    """
     from sisyphus.memory.store import MemoryStore
     from sisyphus.memory.context import AgentMemory
 
@@ -90,6 +96,16 @@ def compute_hook_context(
     cache_dir = mem_dir / "cache"
     query = (query or "").strip()
     q_hash = hashlib.sha256(query.encode("utf-8")).hexdigest()
+
+    archived = 0
+    if messages:
+        try:
+            from sisyphus.memory.session_log import archive_messages, sessions_dir_from_memory
+
+            target_sessions = Path(sessions_dir) if sessions_dir else sessions_dir_from_memory(mem_dir)
+            archived = int(archive_messages(messages, session_id=session_id, sessions_dir=target_sessions).get("archived", 0))
+        except Exception as exc:
+            logger.warning("session archive failed: %s", exc)
 
     with _locked_state(cache_dir) as state:
         sess = state["sessions"].get(session_id, {})
@@ -104,6 +120,7 @@ def compute_hook_context(
                 "context": sess.get("last_block", ""),
                 "turn": turn,
                 "cached": True,
+                "archived": archived,
                 "consecutive_misses": misses,
                 "backoff_until": backoff_until,
             }
@@ -136,6 +153,7 @@ def compute_hook_context(
             "context": block,
             "turn": next_turn,
             "cached": False,
+            "archived": archived,
             "consecutive_misses": agent._consecutive_misses,
             "backoff_until": agent._backoff_until,
         }
@@ -165,6 +183,8 @@ def main(argv=None) -> int:
     cwd = args.cwd or payload.get("cwd")
     max_chars = args.max_chars if args.max_chars != 3500 else int(payload.get("max_chars", 3500))
     prev_msg = payload.get("prev_user_message")
+    messages = payload.get("messages")
+    sessions_dir = payload.get("sessions_dir")
 
     try:
         result = compute_hook_context(
@@ -173,6 +193,8 @@ def main(argv=None) -> int:
             cwd=cwd,
             max_chars=max_chars,
             prev_user_message=prev_msg,
+            messages=messages if isinstance(messages, list) else None,
+            sessions_dir=Path(sessions_dir) if isinstance(sessions_dir, str) and sessions_dir else None,
         )
     except Exception as exc:
         logger.warning("hook_context failed: %s", exc)

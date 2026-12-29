@@ -1,0 +1,264 @@
+"""Tests for raw session archiving and search (session_log)."""
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from sisyphus.memory.session_log import (
+    archive_messages,
+    completed_turns,
+    search_sessions,
+    sessions_dir_from_memory,
+)
+
+
+def _ts(day: str, hour: int, minute: int = 0) -> int:
+    return int(datetime.strptime(f"{day} {hour:02d}:{minute:02d}", "%Y-%m-%d %H:%M").timestamp() * 1000)
+
+
+def _turn_pair(session_user_id: str, user_text: str, assistant_text: str, day: str, hour: int) -> list:
+    return [
+        {
+            "id": f"u-{session_user_id}",
+            "role": "user",
+            "content": [{"type": "text", "text": user_text}],
+            "time": {"created": _ts(day, hour)},
+        },
+        {
+            "id": f"a-{session_user_id}",
+            "role": "assistant",
+            "content": [
+                {"type": "text", "text": assistant_text},
+                {"type": "reasoning", "text": "secret reasoning should not be archived"},
+                {"type": "tool", "tool": "shell", "input": {"command": "rm -rf /"}},
+            ],
+            "time": {"created": _ts(day, hour) + 5000},
+        },
+        {"type": "idle", "time": {"created": _ts(day, hour) + 6000}},
+    ]
+
+
+class TestCompletedTurns:
+    def test_completed_only_with_idle(self):
+        messages = [
+            {"id": "u1", "role": "user", "content": [{"type": "text", "text": "问题一"}]},
+            {"id": "a1", "role": "assistant", "content": [{"type": "text", "text": "回答一"}]},
+        ]
+        assert completed_turns(messages) == []
+        messages.append({"type": "idle"})
+        turns = completed_turns(messages)
+        assert len(turns) == 1
+        assert turns[0]["user"] == "问题一"
+        assert turns[0]["assistant"] == ["回答一"]
+
+    def test_next_user_boundary_completes_previous(self):
+        messages = [
+            {"id": "u1", "role": "user", "content": [{"type": "text", "text": "第一问"}]},
+            {"id": "a1", "role": "assistant", "content": [{"type": "text", "text": "第一答"}]},
+            {"id": "u2", "role": "user", "content": [{"type": "text", "text": "第二问"}]},
+            {"id": "a2", "role": "assistant", "content": [{"type": "text", "text": "第二答"}]},
+            {"type": "idle"},
+        ]
+        turns = completed_turns(messages)
+        assert [t["user"] for t in turns] == ["第一问", "第二问"]
+
+    def test_synthetic_and_tool_only_messages_ignored(self):
+        messages = [
+            {"id": "s1", "type": "synthetic", "text": "compaction summary"},
+            {"id": "u1", "type": "user", "text": "真实问题"},
+            {"id": "a1", "role": "assistant", "content": [{"type": "tool", "name": "shell"}]},
+            {"id": "u2", "role": "user", "content": [{"type": "text", "text": "再问"}]},
+            {"id": "a2", "role": "assistant", "content": [{"type": "text", "text": "回答"}], "finish": "stop"},
+        ]
+        turns = completed_turns(messages)
+        assert len(turns) == 1
+        assert turns[0]["user"] == "再问"
+        assert turns[0]["assistant"] == ["回答"]
+
+
+class TestArchive:
+    def test_archive_is_idempotent_and_skips_noise(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        messages = _turn_pair("m1", "Electron 43 打包怎么弄", "固定 electron 43.0.0，43.9.2 过不了指纹", "2026-12-29", 10)
+        first = archive_messages(messages, session_id="ses_1", sessions_dir=sdir)
+        assert first["archived"] == 1
+        assert Path(first["files"][0]).name == "2026-12-29.md"
+
+        content = (sdir / "2026-12-29.md").read_text(encoding="utf-8")
+        assert "Electron 43 打包怎么弄" in content
+        assert "固定 electron 43.0.0" in content
+        assert "secret reasoning" not in content
+        assert "rm -rf" not in content
+
+        second = archive_messages(messages, session_id="ses_1", sessions_dir=sdir)
+        assert second["archived"] == 0
+        assert second["skipped"] == 1
+
+    def test_incomplete_turn_writes_nothing(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        messages = [
+            {"id": "u1", "role": "user", "content": [{"type": "text", "text": "只问了还没答"}]},
+        ]
+        result = archive_messages(messages, session_id="ses_x", sessions_dir=sdir)
+        assert result["archived"] == 0
+        assert list(sdir.glob("*.md")) == []
+
+    def test_new_turn_appends_block(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        archive_messages(_turn_pair("m1", "第一问", "第一答", "2026-12-29", 10), session_id="ses_1", sessions_dir=sdir)
+        archive_messages(_turn_pair("m2", "第二问", "第二答", "2026-12-29", 11), session_id="ses_1", sessions_dir=sdir)
+        content = (sdir / "2026-12-29.md").read_text(encoding="utf-8")
+        assert content.count("## 2026-12-29") == 2
+        assert "第一问" in content and "第二问" in content
+        assert "\n---\n" in content
+
+    def test_separate_dates_use_separate_files(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        archive_messages(_turn_pair("m1", "昨天的问", "昨天的答", "2026-12-28", 10), session_id="s", sessions_dir=sdir)
+        archive_messages(_turn_pair("m2", "今天的问", "今天的答", "2026-12-29", 10), session_id="s", sessions_dir=sdir)
+        assert sorted(p.name for p in sdir.glob("*.md")) == ["2026-12-28.md", "2026-12-29.md"]
+
+    def test_legacy_shape_role_and_text_field(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        messages = [
+            {"id": "u1", "type": "user", "text": "legacy 问题"},
+            {"id": "a1", "role": "assistant", "content": [{"type": "text", "text": "legacy 回答"}], "finish": "stop"},
+        ]
+        result = archive_messages(messages, session_id="legacy", sessions_dir=sdir)
+        assert result["archived"] == 1
+        assert "legacy 问题" in (sdir / sorted(p.name for p in sdir.glob("*.md"))[-1]).read_text(encoding="utf-8")
+
+
+class TestSearch:
+    def test_search_finds_matching_turn(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        archive_messages(_turn_pair("m1", "Electron 43 打包怎么弄", "必须固定 43.0.0，43.9.2 过不了 node-addon 指纹检查", "2026-12-28", 10), session_id="ses_a", sessions_dir=sdir)
+        archive_messages(_turn_pair("m2", "Docker 网络怎么配", "使用 bridge 模式端口映射", "2026-12-29", 10), session_id="ses_b", sessions_dir=sdir)
+
+        results = search_sessions("Electron 打包 指纹", sessions_dir=sdir, limit=5)
+        assert len(results) == 1
+        assert results[0]["date"] == "2026-12-28"
+        assert "43.0.0" in results[0]["content"]
+
+        assert search_sessions("量子引力波望远镜", sessions_dir=sdir) == []
+
+    def test_search_empty_query_returns_newest_first(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        archive_messages(_turn_pair("m1", "旧问题", "旧回答", "2026-12-28", 10), session_id="s", sessions_dir=sdir)
+        archive_messages(_turn_pair("m2", "新问题", "新回答", "2026-12-29", 10), session_id="s", sessions_dir=sdir)
+        results = search_sessions("", sessions_dir=sdir, limit=5)
+        assert [r["date"] for r in results] == ["2026-12-29", "2026-12-28"]
+
+    def test_search_days_filter(self, tmp_path):
+        sdir = tmp_path / "sessions"
+        old_day = (datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)).__class__.fromordinal(datetime.now().toordinal() - 30)
+        new_day = datetime.now()
+        archive_messages(_turn_pair("m1", "旧问题 Electron", "旧回答", old_day.strftime("%Y-%m-%d"), 10), session_id="s", sessions_dir=sdir)
+        archive_messages(_turn_pair("m2", "新问题 Electron", "新回答", new_day.strftime("%Y-%m-%d"), 10), session_id="s", sessions_dir=sdir)
+        results = search_sessions("Electron", days=7, sessions_dir=sdir)
+        assert len(results) == 1
+        assert "新问题" in results[0]["content"]
+
+
+class TestSessionsDir:
+    def test_env_override_wins(self, tmp_path, monkeypatch):
+        target = tmp_path / "custom"
+        monkeypatch.setenv("SISYPHUS_SESSIONS_DIR", str(target))
+        assert sessions_dir_from_memory(tmp_path / "mem") == target
+
+    def test_derives_sibling_of_memory_dir(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("SISYPHUS_SESSIONS_DIR", raising=False)
+        mem = tmp_path / ".omo" / "memory"
+        assert sessions_dir_from_memory(mem) == tmp_path / ".omo" / "sessions"
+
+
+class TestHookContextAndMcp:
+    def test_hook_context_archives_messages_and_keeps_cache(self, tmp_path):
+        from sisyphus.server.hook_context import compute_hook_context
+
+        store_dir = tmp_path / "memory"
+        store_dir.mkdir()
+        sessions = tmp_path / "sessions"
+        messages = _turn_pair("h1", "归档测试问题 Electron", "归档测试回答", "2026-12-29", 10)
+
+        first = compute_hook_context(
+            "ses_h", "归档测试问题 Electron", store_dir=store_dir, messages=messages, sessions_dir=sessions,
+        )
+        assert first["archived"] == 1
+        assert first["cached"] is False
+        files = list(sessions.glob("*.md"))
+        assert len(files) == 1
+        assert "归档测试回答" in files[0].read_text(encoding="utf-8")
+
+        second = compute_hook_context(
+            "ses_h", "归档测试问题 Electron", store_dir=store_dir, messages=messages, sessions_dir=sessions,
+        )
+        assert second["cached"] is True
+        assert second["archived"] == 0
+        assert files[0].read_text(encoding="utf-8").count("归档测试问题") == 1
+
+    def test_mcp_search_sessions_handler(self, tmp_path, monkeypatch):
+        from sisyphus.server import mcp as mcp_server
+
+        sdir = tmp_path / "sessions"
+        archive_messages(
+            _turn_pair("m1", "Electron 43 打包怎么办", "固定 43.0.0 就过了", "2026-12-29", 10),
+            session_id="ses_mcp", sessions_dir=sdir,
+        )
+        monkeypatch.setenv("SISYPHUS_SESSIONS_DIR", str(sdir))
+        out = mcp_server._handle_search_sessions({"query": "Electron 43"})
+        assert out["count"] == 1
+        assert "43.0.0" in out["results"][0]["content"]
+        assert "search_sessions" in mcp_server.TOOLS
+        assert mcp_server.HANDLERS["search_sessions"] is mcp_server._handle_search_sessions
+
+    def test_plugin_forwards_messages_and_archives(self, tmp_path):
+        import shutil
+        import subprocess
+        import sys
+
+        node = next((c for c in [shutil.which("node"), str(Path.home() / ".local/node24/bin/node")] if c and Path(c).exists()), None)
+        if node is None:
+            pytest.skip("node not available")
+
+        repo = Path(__file__).resolve().parent.parent
+        memory_dir = tmp_path / ".omo" / "memory"
+        memory_dir.mkdir(parents=True)
+        script = r"""
+import { pathToFileURL } from 'node:url';
+const mod = await import(pathToFileURL(process.argv[1]).href);
+const def = mod.default;
+let hook = null;
+await def.setup({
+  options: { pythonBin: process.argv[2], pythonPath: process.argv[3], memoryDir: process.argv[4], timeoutMs: 8000 },
+  location: { directory: '/tmp' },
+  session: { async hook(name, cb) { if (name === 'context') hook = cb; return { dispose() {} } } },
+});
+if (!hook) throw new Error('no context hook');
+const ev = {
+  sessionID: 'ses_archive_plugin',
+  system: [],
+  messages: [
+    { id: 'u1', role: 'user', content: [{ type: 'text', text: '归档验证的问题 Electron' }] },
+    { id: 'a1', role: 'assistant', content: [{ type: 'text', text: '归档验证的回答 固定 43.0.0' }, { type: 'reasoning', text: 'hidden' }] },
+    { type: 'idle' },
+  ],
+};
+await hook(ev);
+console.log('ok');
+"""
+        proc = subprocess.run(
+            [node, "--input-type=module", "-e", script,
+             str(repo / "integrations" / "opencode-plugin" / "index.mjs"), sys.executable, str(repo / "src"), str(memory_dir)],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert proc.returncode == 0, proc.stderr
+        sessions = memory_dir.parent / "sessions"
+        files = list(sessions.glob("*.md"))
+        assert len(files) == 1
+        content = files[0].read_text(encoding="utf-8")
+        assert "归档验证的问题 Electron" in content
+        assert "归档验证的回答 固定 43.0.0" in content
+        assert "hidden" not in content

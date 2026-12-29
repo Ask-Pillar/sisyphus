@@ -102,6 +102,64 @@ function runHook({ pythonBin, pythonPath, memoryDir, timeoutMs, payload }) {
   });
 }
 
+function getAssistantText(m) {
+  if (!m || typeof m !== "object") return "";
+  if (m.synthetic === true || m.type === "synthetic") return "";
+  const isAssistant = m.role === "assistant" || m.type === "assistant";
+  if (!isAssistant) return "";
+  if (typeof m.text === "string" && m.text.trim()) return m.text;
+  const content = m.content;
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && part.type === "text" && typeof part.text === "string") return part.text;
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  return "";
+}
+
+const ARCHIVE_WINDOW = 30;
+
+// Compact view for the Python archiving backend: visible text only, no tool/reasoning noise.
+function compactMessages(messages) {
+  const out = [];
+  for (const m of messages) {
+    if (!m || typeof m !== "object") continue;
+    const type = m.type;
+    if (type === "idle" || m.idle === true) { out.push({ type: "idle" }); continue; }
+    if (m.synthetic === true || type === "synthetic") continue;
+    const isUser = m.role === "user" || type === "user";
+    if (isUser) {
+      const text = getUserText(m);
+      if (text && text.trim()) {
+        out.push({ id: m.id, role: "user", type: "user", text: text.slice(0, 4000), ...(m.time ? { time: m.time } : {}) });
+      }
+      continue;
+    }
+    const isAssistant = m.role === "assistant" || type === "assistant";
+    if (isAssistant) {
+      const text = getAssistantText(m);
+      if (m.id || text) {
+        out.push({
+          id: m.id, role: "assistant", type: "assistant", text: text.slice(0, 4000),
+          ...(m.finish ? { finish: m.finish } : {}),
+          ...(m.time ? { time: m.time } : {}),
+        });
+      }
+    }
+  }
+  return out.length > ARCHIVE_WINDOW ? out.slice(-ARCHIVE_WINDOW) : out;
+}
+
+function messageSignature(compact) {
+  return compact.map((m) => `${m.id || ""}:${m.role || m.type || ""}:${(m.text || "").length}`).join(",");
+}
+
 export default {
   id: "sisyphus-memory",
   async setup(ctx) {
@@ -112,7 +170,7 @@ export default {
     const timeoutMs = typeof options.timeoutMs === "number" ? options.timeoutMs : 5000;
     const defaultCwd = (ctx.location && ctx.location.directory) || process.cwd();
 
-    // sessionID -> { msgId, promise: Promise<string> }
+    // sessionID -> { cacheKey, promise: Promise<string> }
     const sessionCache = new Map();
 
     await ctx.session.hook("context", async (event) => {
@@ -133,10 +191,12 @@ export default {
         const userMsg = messages[lastIdx];
         const sessionID = event.sessionID || "default";
         const msgKey = String(userMsg.id || lastIdx) + ":" + lastText.length;
+        const compact = compactMessages(messages);
+        const cacheKey = msgKey + "|" + messageSignature(compact);
         const cached = sessionCache.get(sessionID);
 
         let promise;
-        if (cached && cached.msgId === msgKey) {
+        if (cached && cached.cacheKey === cacheKey) {
           promise = cached.promise;
         } else {
           let prevUserMessage = "";
@@ -157,9 +217,10 @@ export default {
               query: lastText,
               prev_user_message: prevUserMessage,
               cwd: defaultCwd,
+              ...(compact.length > 0 ? { messages: compact } : {}),
             },
           });
-          sessionCache.set(sessionID, { msgId: msgKey, promise });
+          sessionCache.set(sessionID, { cacheKey, promise });
           if (sessionCache.size > 500) {
             const firstKey = sessionCache.keys().next().value;
             sessionCache.delete(firstKey);

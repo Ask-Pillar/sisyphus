@@ -1,0 +1,386 @@
+"""Raw session archive for completed OpenCode turns.
+
+Completed user/assistant turns are appended to daily Markdown files under
+``~/.omo/sessions/YYYY-MM-DD.md`` (or ``SISYPHUS_SESSIONS_DIR``). Archiving is
+idempotent: message ids already written are recorded in
+``<sessions_dir>/.archive-state.json`` so hook retries and tool-driven
+continuations never duplicate entries.
+
+This is the "evidence" layer that complements the curated MemoryStore: the
+curated store holds verified long-lived lessons, while the archive keeps the
+verbatim conversation for later lookup (see ``search_sessions``).
+"""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import re
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+from sisyphus.memory.tokenize import terms
+
+MAX_MESSAGE_CHARS = 3000
+MAX_STATE_ENTRIES = 5000
+MAX_CONTENT_CHARS = 1500
+_BLOCK_SEPARATOR = "\n---\n"
+_STATE_FILENAME = ".archive-state.json"
+_LOCK_FILENAME = ".archive.lock"
+
+
+def sessions_dir_from_memory(memory_dir: Optional[Path] = None) -> Path:
+    """Resolve the session archive dir: env override, else memory_dir/../sessions."""
+    env = os.environ.get("SISYPHUS_SESSIONS_DIR")
+    if env:
+        return Path(env).expanduser()
+    if memory_dir is not None:
+        return Path(memory_dir).expanduser().parent / "sessions"
+    mem_env = os.environ.get("SISYPHUS_MEMORY_DIR")
+    base = Path(mem_env).expanduser() if mem_env else Path.home() / ".omo" / "memory"
+    return base.parent / "sessions"
+
+
+def _is_synthetic(msg: Dict[str, Any]) -> bool:
+    return msg.get("synthetic") is True or msg.get("type") == "synthetic"
+
+
+def _role(msg: Dict[str, Any]) -> str:
+    role = msg.get("role")
+    if role in ("user", "assistant"):
+        return role
+    mtype = msg.get("type")
+    if mtype in ("user", "assistant"):
+        return mtype
+    return ""
+
+
+def message_text(msg: Dict[str, Any]) -> str:
+    """Extract only visible text parts (never reasoning/tool/synthetic payloads)."""
+    if _is_synthetic(msg):
+        return ""
+    text = msg.get("text")
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    parts: List[str] = []
+    content = msg.get("content")
+    if isinstance(content, str):
+        parts.append(content)
+    elif isinstance(content, list):
+        for part in content:
+            if isinstance(part, str):
+                parts.append(part)
+            elif isinstance(part, dict):
+                if part.get("type", "text") in ("text", ""):
+                    value = part.get("text")
+                    if isinstance(value, str):
+                        parts.append(value)
+    elif isinstance(content, dict):
+        inner = content.get("text")
+        if isinstance(inner, str):
+            parts.append(inner)
+        inner_parts = content.get("parts")
+        if isinstance(inner_parts, list):
+            for part in inner_parts:
+                if isinstance(part, dict) and isinstance(part.get("text"), str):
+                    parts.append(part["text"])
+    joined = "\n".join(part.strip() for part in parts if part and part.strip())
+    return joined.strip()
+
+
+def _message_timestamp(msg: Dict[str, Any]) -> Optional[float]:
+    value = None
+    when = msg.get("time")
+    if isinstance(when, dict):
+        value = when.get("created")
+    elif isinstance(when, (int, float)):
+        value = when
+    if isinstance(value, (int, float)):
+        seconds = float(value)
+        if seconds > 10_000_000_000:
+            seconds /= 1000.0
+        return seconds
+    return None
+
+
+def completed_turns(messages: Any) -> List[Dict[str, Any]]:
+    """Collect user/assistant turns that have finished.
+
+    A turn completes when an ``idle`` marker arrives after an assistant reply,
+    when the assistant reports ``finish == "stop"``, or when the next user
+    message begins a new turn.
+    """
+    if not isinstance(messages, list):
+        return []
+    turns: List[Dict[str, Any]] = []
+    current: Optional[Dict[str, Any]] = None
+
+    def flush() -> None:
+        nonlocal current
+        if current is not None and current["assistant"]:
+            turns.append(current)
+        current = None
+
+    for msg in messages:
+        if not isinstance(msg, dict):
+            continue
+        mtype = msg.get("type")
+        if mtype == "idle" or msg.get("idle") is True:
+            flush()
+            continue
+        if _is_synthetic(msg):
+            continue
+        role = _role(msg)
+        if role == "user":
+            text = message_text(msg)
+            if not text:
+                continue
+            flush()
+            current = {
+                "user_id": str(msg.get("id") or ""),
+                "user": text,
+                "assistant": [],
+                "assistant_id": "",
+                "ts": _message_timestamp(msg),
+            }
+        elif role == "assistant" and current is not None:
+            text = message_text(msg)
+            if text:
+                current["assistant"].append(text)
+                if not current["assistant_id"] and msg.get("id"):
+                    current["assistant_id"] = str(msg.get("id"))
+            if msg.get("finish") in ("stop", "end_turn") and current["assistant"]:
+                flush()
+    return turns
+
+
+def _entry_key(turn: Dict[str, Any], session_id: str) -> str:
+    if turn.get("user_id"):
+        return f"{session_id}:{turn['user_id']}:{turn.get('assistant_id', '')}"
+    raw = session_id + "|" + turn["user"][:400] + "|" + "\n".join(turn["assistant"])[:400]
+    return f"{session_id}:{hashlib.sha1(raw.encode('utf-8')).hexdigest()[:16]}"
+
+
+def _format_turn(turn: Dict[str, Any], session_id: str, ts: float) -> str:
+    when = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+    header = f"## {when}" + (f" · {session_id}" if session_id else "")
+    user_text = turn["user"][:MAX_MESSAGE_CHARS]
+    assistant_text = "\n".join(turn["assistant"])[:MAX_MESSAGE_CHARS]
+    return f"{header}\n\n**User**\n\n{user_text}\n\n**Assistant**\n\n{assistant_text}"
+
+
+def _load_state(state_path: Path) -> Dict[str, Any]:
+    try:
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        entries = data.get("entries")
+        if isinstance(entries, dict):
+            cleaned = {
+                str(key): float(value)
+                for key, value in entries.items()
+                if isinstance(value, (int, float))
+            }
+            return {"entries": cleaned}
+    except Exception:
+        pass
+    return {"entries": {}}
+
+
+@contextmanager
+def _locked(sessions_dir: Path) -> Iterator[None]:
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = sessions_dir / _LOCK_FILENAME
+    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except Exception:
+            pass
+        os.close(fd)
+
+
+def archive_messages(
+    messages: Any,
+    session_id: str = "",
+    sessions_dir: Optional[Path] = None,
+    state_path: Optional[Path] = None,
+    now: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Archive completed turns idempotently; returns counts and touched files."""
+    sdir = Path(sessions_dir).expanduser() if sessions_dir else sessions_dir_from_memory()
+    turns = completed_turns(messages)
+    result: Dict[str, Any] = {"archived": 0, "skipped": 0, "total": len(turns), "files": []}
+    if not turns:
+        return result
+
+    state_file = Path(state_path) if state_path else sdir / _STATE_FILENAME
+    with _locked(sdir):
+        state = _load_state(state_file)
+        entries: Dict[str, float] = state["entries"]
+        fallback_ts = float(now) if now is not None else time.time()
+        touched: List[str] = []
+        for turn in turns:
+            key = _entry_key(turn, session_id)
+            if key in entries:
+                result["skipped"] += 1
+                continue
+            ts = turn.get("ts")
+            if not isinstance(ts, (int, float)):
+                ts = fallback_ts
+            day = datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d")
+            path = sdir / f"{day}.md"
+            block = _format_turn(turn, session_id, float(ts))
+            if path.exists():
+                content = path.read_text(encoding="utf-8")
+                chunk = (_BLOCK_SEPARATOR + block + "\n") if content else (block + "\n")
+                path.write_text(content + chunk, encoding="utf-8")
+            else:
+                path.write_text(f"# Session archive · {day}\n\n{block}\n", encoding="utf-8")
+            entries[key] = float(ts)
+            result["archived"] += 1
+            if str(path) not in touched:
+                touched.append(str(path))
+
+        if result["archived"]:
+            if len(entries) > MAX_STATE_ENTRIES:
+                newest = sorted(entries.items(), key=lambda item: item[1], reverse=True)[:MAX_STATE_ENTRIES]
+                entries = dict(newest)
+            tmp_path = state_file.with_name(f".{state_file.name}.{os.getpid()}.tmp")
+            tmp_path.write_text(json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf-8")
+            os.replace(str(tmp_path), str(state_file))
+        result["files"] = sorted(touched)
+    return result
+
+
+def _iter_blocks(sessions_dir: Path) -> Iterator[Tuple[str, str]]:
+    files = sorted(sessions_dir.glob("????-??-??.md"), reverse=True)
+    for path in files:
+        date = path.stem
+        try:
+            text = path.read_text(encoding="utf-8")
+        except Exception:
+            continue
+        for chunk in text.split(_BLOCK_SEPARATOR):
+            lines = chunk.strip().splitlines()
+            if lines and lines[0].startswith("# Session archive"):
+                lines = lines[1:]
+                while lines and not lines[0].strip():
+                    lines.pop(0)
+            body = "\n".join(lines).strip()
+            if body:
+                yield date, body
+
+
+def _snippet(chunk: str, query_terms: List[str], width: int = 220) -> str:
+    text = re.sub(r"\s+", " ", chunk).strip()
+    if not query_terms:
+        return text[:width]
+    lower = text.lower()
+    positions = [lower.find(term) for term in query_terms if lower.find(term) >= 0]
+    pos = min(positions) if positions else 0
+    start = max(0, pos - width // 3)
+    end = min(len(text), start + width)
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(text) else ""
+    return prefix + text[start:end] + suffix
+
+
+def search_sessions(
+    query: str = "",
+    limit: int = 5,
+    days: Optional[int] = None,
+    sessions_dir: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Search archived turns; returns newest-first when query is empty."""
+    sdir = Path(sessions_dir).expanduser() if sessions_dir else sessions_dir_from_memory()
+    if not sdir.exists():
+        return []
+    try:
+        limit = int(limit)
+    except Exception:
+        limit = 5
+    limit = max(1, min(50, limit))
+    cutoff: Optional[str] = None
+    if days is not None:
+        try:
+            cutoff = (datetime.now() - timedelta(days=int(days))).strftime("%Y-%m-%d")
+        except Exception:
+            cutoff = None
+
+    raw_query = (query or "").strip()
+    q_terms = list(dict.fromkeys(terms(raw_query))) if raw_query else []
+    q_lower = raw_query.lower()
+    scored: List[Tuple[float, str, str]] = []
+
+    for date, chunk in _iter_blocks(sdir):
+        if cutoff is not None and date < cutoff:
+            continue
+        lower = chunk.lower()
+        if q_terms:
+            hits = [term for term in q_terms if term in lower]
+            if not hits:
+                continue
+            score = len(hits) / max(1, len(q_terms))
+            if q_lower and q_lower in lower:
+                score += 0.5
+            score += min(0.3, lower.count(q_terms[0]) * 0.05)
+        else:
+            score = 0.0
+        scored.append((score, date, chunk))
+
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    results: List[Dict[str, Any]] = []
+    for score, date, chunk in scored[:limit]:
+        header = chunk.splitlines()[0] if chunk else ""
+        results.append(
+            {
+                "date": date,
+                "header": header,
+                "score": round(score, 4),
+                "snippet": _snippet(chunk, q_terms),
+                "content": chunk[:MAX_CONTENT_CHARS],
+            }
+        )
+    return results
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """Tiny CLI: `ingest` (JSON messages on stdin) or `search <query>`."""
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description="Sisyphus raw session archive")
+    parser.add_argument("command", choices=["ingest", "search"])
+    parser.add_argument("query", nargs="?", default="")
+    parser.add_argument("--session", default="")
+    parser.add_argument("--limit", type=int, default=5)
+    parser.add_argument("--days", type=int, default=None)
+    parser.add_argument("--sessions-dir", default=None)
+    args = parser.parse_args(argv)
+
+    sdir = Path(args.sessions_dir).expanduser() if args.sessions_dir else None
+    if args.command == "ingest":
+        raw = sys.stdin.read()
+        try:
+            payload = json.loads(raw) if raw.strip() else {}
+        except Exception:
+            payload = {}
+        messages = payload.get("messages", payload if isinstance(payload, list) else [])
+        session_id = args.session or str(payload.get("session_id", "")) if isinstance(payload, dict) else args.session
+        result = archive_messages(messages, session_id=session_id, sessions_dir=sdir)
+        sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
+        return 0
+    results = search_sessions(args.query, limit=args.limit, days=args.days, sessions_dir=sdir)
+    sys.stdout.write(json.dumps({"results": results, "count": len(results)}, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
