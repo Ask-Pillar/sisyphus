@@ -142,11 +142,15 @@ class MemoryStore:
             return None
         return self._parse_topic(topic_file)
 
+    def _topic_files(self):
+        for f in sorted(self.base_path.glob("*.md")):
+            if f.name in ("INDEX.md", "MOC.md"):
+                continue
+            yield f
+
     def list(self, type_filter: Optional[str] = None, include_deleted: bool = False) -> List[Memory]:
         memories = []
-        for f in sorted(self.base_path.glob("*.md")):
-            if f.name == "INDEX.md":
-                continue
+        for f in self._topic_files():
             mem = self._parse_topic(f)
             if not include_deleted and mem.deleted:
                 continue
@@ -404,9 +408,7 @@ class MemoryStore:
 
     def _rebuild_index(self):
         memories = []
-        for f in sorted(self.base_path.glob("*.md")):
-            if f.name == "INDEX.md":
-                continue
+        for f in self._topic_files():
             mem = self._parse_topic(f)
             memories.append(mem)
 

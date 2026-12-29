@@ -142,7 +142,7 @@ def _moc_match_types(query: str, base_path: Path) -> List[str]:
     if not index:
         return []
 
-    query_words = {w.lower() for w in query.split() if len(w) > 1}
+    query_words = {w for w in _tokenize(query) if len(w) > 1}
     if not query_words:
         return list(index.keys())
 
@@ -176,25 +176,8 @@ def _keyword_score(memory: Memory, query: str) -> float:
 
 
 def _tokenize(text: str) -> List[str]:
-    import re
-
-    lower = text.lower()
-    en_tokens = re.findall(r'[a-z0-9][a-z0-9._=+\-]*', lower)
-    en_set = set(en_tokens)
-
-    cjk_text = lower
-    for t in sorted(en_set, key=len, reverse=True):
-        cjk_text = cjk_text.replace(t, ' ')
-
-    try:
-        import jieba
-        cjk_tokens = [w.strip() for w in jieba.cut(cjk_text) if len(w.strip()) > 1]
-        cjk_c1 = [c for c in cjk_text if '\u4e00' <= c <= '\u9fff']
-    except ImportError:
-        cjk_tokens = [cjk_text[i:i+2] for i in range(len(cjk_text)-1) if cjk_text[i:i+2].strip()]
-        cjk_c1 = []
-
-    return [t for t in en_tokens + cjk_tokens + cjk_c1 if len(t) > 1]
+    from sisyphus.memory.tokenize import tokenize
+    return tokenize(text)
 
 
 class TFIDFEmbedder:
@@ -557,7 +540,7 @@ class BM25Ranker:
         if not q_tokens:
             return 0.0
         score = 0.0
-        for t in q_tokens:
+        for t in set(q_tokens):
             idf = self._idf(t)
             if idf == 0:
                 continue
@@ -665,36 +648,34 @@ class ContextRetriever:
         self._cache = EmbeddingCache(cache_path) if cache_path else None
         self._tree = tree
         self._fts = fts_index
+        self._auto_reranker_checked = False
+        self._auto_reranker_instance = None
 
     @staticmethod
     def _choose_path(query: str) -> str:
         if not query.strip():
             return "A"
-        try:
-            import jieba
-            words = [w for w in jieba.cut(query) if w.strip()]
-        except ImportError:
-            words = query.split()
+        words = _tokenize(query)
         if len(words) < 3:
             return "A"
         fuzzy = {"关于", "什么", "怎么", "如何", "为什么", "介绍",
                  "说明", "哪些", "哪个", "有没有", "是不是", "能否",
                  "有什么", "是什么", "有哪些", "怎么样"}
-        has_fuzzy = any(w in fuzzy for w in words)
+        has_fuzzy = any(w in query for w in fuzzy)
         cjk_count = sum(1 for c in query if "\u4e00" <= c <= "\u9fff")
         has_cjk_fuzzy = cjk_count >= 4 and len(words) <= 8
         if has_fuzzy or has_cjk_fuzzy:
             return "A"
         return "B"
 
-    def retrieve(self, query: str = "", top_k: int = 8) -> List[Tuple[Memory, float]]:
+    def retrieve(self, query: str = "", top_k: int = 8, require_match: bool = False) -> List[Tuple[Memory, float]]:
         path = self._choose_path(query)
 
         if path == "A" and self._tree is not None:
             try:
                 result = self._retrieve_tree(query, top_k)
                 if result:
-                    return result
+                    return self._filter_relevant(result, query) if require_match else result
             except Exception:
                 pass
 
@@ -702,7 +683,7 @@ class ContextRetriever:
             try:
                 fts_results = self._fts.search(query, top_k=top_k)
                 if fts_results:
-                    return fts_results
+                    return self._filter_relevant(fts_results, query) if require_match else fts_results
             except Exception:
                 pass
 
@@ -713,9 +694,24 @@ class ContextRetriever:
                 bm = BM25Ranker(all_mems, k1=1.2, b=0.75)
                 bm_results = bm.search(query, top_k=top_k)
                 now = datetime.now(timezone.utc)
-                return [(m, s * (1.0 + decay_score(m, now))) for m, s in bm_results]
+                result = [(m, s * (1.0 + decay_score(m, now))) for m, s in bm_results]
 
+        if require_match and query.strip():
+            result = self._filter_relevant(result, query)
         return result
+
+    @staticmethod
+    def _filter_relevant(results: List[Tuple[Memory, float]], query: str) -> List[Tuple[Memory, float]]:
+        from sisyphus.memory.tokenize import keywords
+        q_words = keywords(query)
+        if not q_words:
+            return results
+        filtered = []
+        for m, s in results:
+            m_words = keywords(f"{m.title} {m.content} {' '.join(m.tags or [])}")
+            if q_words & m_words:
+                filtered.append((m, s))
+        return filtered
 
     def _retrieve_tree(self, query: str, top_k: int) -> List[Tuple[Memory, float]]:
         from sisyphus.memory.tree_retriever import TreeRetriever
@@ -934,6 +930,11 @@ class ContextRetriever:
         return all_types
 
     def _auto_reranker(self, candidates):
+        if self._auto_reranker_checked:
+            return self._auto_reranker_instance
+        self._auto_reranker_checked = True
+        self._auto_reranker_instance = None
+
         type_counts = {}
         for m in candidates:
             for t in (m.types or []):
@@ -941,9 +942,17 @@ class ContextRetriever:
         max_same = max(type_counts.values()) if type_counts else 0
         if max_same < 8:
             return None
+
+        import importlib.util
+        for dep in ("transformers", "torch", "numpy"):
+            if importlib.util.find_spec(dep) is None:
+                return None
         try:
-            from sisyphus.memory.reranker_bce import BCERerankerSimple
+            from sisyphus.memory.reranker_bce import BCERerankerSimple, _BCE_PATH
+            if not os.path.isdir(_BCE_PATH):
+                return None
             logger.info("BCE auto-activated: max same-topic=%d", max_same)
-            return BCERerankerSimple()
+            self._auto_reranker_instance = BCERerankerSimple()
         except Exception:
-            return None
+            self._auto_reranker_instance = None
+        return self._auto_reranker_instance
