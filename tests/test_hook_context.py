@@ -111,7 +111,7 @@ if (!contextHook) throw new Error('context hook not registered');
 const ev1 = {
   sessionID: 'ses_plugin_test',
   system: [{ type: 'text', text: 'base instructions' }],
-  messages: [{ id: 'msg1', type: 'user', text: 'Electron 43 打包怎么弄' }],
+  messages: [{ id: 'msg1', role: 'user', content: [{ type: 'text', text: 'Electron 43 打包怎么弄' }] }],
   tools: {},
   options: {},
 };
@@ -126,8 +126,8 @@ const ev2 = {
   sessionID: 'ses_plugin_test',
   system: [{ type: 'text', text: 'base instructions' }],
   messages: [
-    { id: 'msg1', type: 'user', text: 'Electron 43 打包怎么弄' },
-    { id: 'a1', type: 'assistant', text: 'thinking...' },
+    { id: 'msg1', role: 'user', content: [{ type: 'text', text: 'Electron 43 打包怎么弄' }] },
+    { id: 'a1', role: 'assistant', content: [{ type: 'text', text: 'thinking...' }] },
   ],
   tools: {},
   options: {},
@@ -149,6 +149,20 @@ const ev3 = {
 await contextHook(ev3);
 if (ev3.system.length !== 1) throw new Error('should not push block without user message');
 
+const evLegacy = {
+  sessionID: 'ses_plugin_legacy',
+  system: [],
+  messages: [{ id: 'm9', type: 'user', text: 'Electron 43' }],
+};
+await contextHook(evLegacy);
+if (!evLegacy.system.some(p => p.text && p.text.includes('Electron 43'))) {
+  throw new Error('expected legacy {type:user, text} shape to also inject');
+}
+const fs = await import('node:fs');
+const st = JSON.parse(fs.readFileSync(process.argv[4] + '/cache/turn_state.json', 'utf8'));
+if (!st.sessions.ses_plugin_test || st.sessions.ses_plugin_test.turn !== 1) {
+  throw new Error('tool continuation must not advance turn: ' + JSON.stringify(st.sessions.ses_plugin_test));
+}
 console.log(JSON.stringify({ ok: true, blockLen: sys1.length }));
 """
     node = _node_bin()

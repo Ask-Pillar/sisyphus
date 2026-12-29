@@ -11,6 +11,35 @@ const DEFAULT_PYTHON = process.platform === "darwin"
   ? "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3"
   : "python3";
 
+function getUserText(m) {
+  if (!m || typeof m !== "object") return "";
+  if (m.synthetic === true || m.type === "synthetic") return "";
+  const isUser = m.role === "user" || m.type === "user";
+  if (!isUser) return "";
+
+  if (typeof m.text === "string" && m.text.trim()) return m.text;
+
+  const content = m.content;
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && typeof part.text === "string") return part.text;
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (content && Array.isArray(content.parts)) {
+    return content.parts.map((p) => (p && typeof p.text === "string" ? p.text : "")).filter(Boolean).join("\n");
+  }
+  if (Array.isArray(m.parts)) {
+    return m.parts.map((p) => (p && typeof p.text === "string" ? p.text : "")).filter(Boolean).join("\n");
+  }
+  return "";
+}
+
 function runHook({ pythonBin, pythonPath, memoryDir, timeoutMs, payload }) {
   return new Promise((resolve) => {
     let child;
@@ -90,10 +119,12 @@ export default {
       try {
         const messages = Array.isArray(event.messages) ? event.messages : [];
         let lastIdx = -1;
+        let lastText = "";
         for (let i = messages.length - 1; i >= 0; i -= 1) {
-          const m = messages[i];
-          if (m && m.type === "user" && typeof m.text === "string" && m.text.trim()) {
+          const text = getUserText(messages[i]);
+          if (text && text.trim()) {
             lastIdx = i;
+            lastText = text;
             break;
           }
         }
@@ -101,17 +132,18 @@ export default {
 
         const userMsg = messages[lastIdx];
         const sessionID = event.sessionID || "default";
+        const msgKey = String(userMsg.id || lastIdx) + ":" + lastText.length;
         const cached = sessionCache.get(sessionID);
 
         let promise;
-        if (cached && cached.msgId === userMsg.id) {
+        if (cached && cached.msgId === msgKey) {
           promise = cached.promise;
         } else {
           let prevUserMessage = "";
           for (let i = lastIdx - 1; i >= 0; i -= 1) {
-            const m = messages[i];
-            if (m && m.type === "user" && typeof m.text === "string") {
-              prevUserMessage = m.text;
+            const text = getUserText(messages[i]);
+            if (text && text.trim()) {
+              prevUserMessage = text;
               break;
             }
           }
@@ -122,12 +154,12 @@ export default {
             timeoutMs,
             payload: {
               session_id: sessionID,
-              query: userMsg.text,
+              query: lastText,
               prev_user_message: prevUserMessage,
               cwd: defaultCwd,
             },
           });
-          sessionCache.set(sessionID, { msgId: userMsg.id, promise });
+          sessionCache.set(sessionID, { msgId: msgKey, promise });
           if (sessionCache.size > 500) {
             const firstKey = sessionCache.keys().next().value;
             sessionCache.delete(firstKey);
@@ -136,7 +168,6 @@ export default {
 
         const block = await promise;
         if (block && Array.isArray(event.system)) {
-          // Avoid pushing the exact same block twice if another hook re-runs in-process.
           const already = event.system.some(
             (part) => part && typeof part.text === "string" && part.text.includes(block.slice(0, 80))
           );
