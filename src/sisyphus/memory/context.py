@@ -251,7 +251,7 @@ class AgentMemory:
         if entries:
             parts.append(entries)
 
-        if tools_hint and sum(len(p) for p in parts) + 430 <= inner_budget:
+        if tools_hint and entries and sum(len(p) for p in parts) + 430 <= inner_budget:
             parts.append(
                 "Memory tools: sisyphus MCP search_memory / get_memory / write_memory (name prefix per client), "
                 "or CLI: python3 /Users/landon/PycharmProjects/workspace/.omo/scripts/memory.py search \"<q>\" | show <id> | record <type> \"<title>\" -c \"<content>\"\n"
