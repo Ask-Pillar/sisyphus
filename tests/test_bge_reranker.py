@@ -1,8 +1,49 @@
 """Tests for BGEReranker — cross-encoder reranker wrapper."""
 
+import contextlib
+import sys
+import types
+
 import pytest
 from unittest.mock import patch, MagicMock
 from sisyphus.memory.retrieval import BGEReranker
+
+
+@pytest.fixture(autouse=True, scope="module")
+def torch_stub():
+    """Provide a minimal torch stub when torch is not installed.
+
+    BGEReranker only touches torch.backends.mps.is_available, torch.cuda.is_available
+    and torch.no_grad(); model/tokenizer behavior is mocked per test. Avoids requiring
+    a multi-GB torch install just to unit-test wrapper logic.
+    """
+    if "torch" in sys.modules:
+        yield
+        return
+
+    torch_mod = types.ModuleType("torch")
+    backends_mod = types.ModuleType("torch.backends")
+    mps_mod = types.ModuleType("torch.backends.mps")
+    cuda_mod = types.ModuleType("torch.cuda")
+    mps_mod.is_available = lambda: False
+    cuda_mod.is_available = lambda: False
+    torch_mod.backends = backends_mod
+    torch_mod.no_grad = contextlib.nullcontext
+    backends_mod.mps = mps_mod
+    torch_mod.cuda = cuda_mod
+
+    stubs = {
+        "torch": torch_mod,
+        "torch.backends": backends_mod,
+        "torch.backends.mps": mps_mod,
+        "torch.cuda": cuda_mod,
+    }
+    sys.modules.update(stubs)
+    try:
+        yield
+    finally:
+        for name in stubs:
+            sys.modules.pop(name, None)
 
 
 class TestBGERerankerInit:
