@@ -44,6 +44,10 @@ python3 -m sisyphus.server.hook_context   # stdin JSON → stdout 单行 JSON {c
 - 配置见 `~/.config/opencode/opencode.json` 的 `plugins`（目录路径）与 `mcp.servers.sisyphus`（`protocol: "legacy"`）。
 - hook 失败静默降级（超时 5s），不影响模型请求；不自动跑 LLM 抽取沉淀。
 
+## DeepSeek Harness（DSH）
+
+DSH 0.2.2-rc.2 桌面版自带 `@deepseek-ai/dsh-mcp-client`。在 `~/.dsh/profiles/desktop/cordis.patch.yml` 追加一项 `insert`（`id: mcp-sisyphus`、`name: '@deepseek-ai/dsh-mcp-client'`、`config.serverName: sisyphus`、`transport: stdio`、`command` 绝对路径 Python、`args: [-m, sisyphus.server.mcp]`、`env` 带 `PYTHONPATH`/`SISYPHUS_MEMORY_DIR`、`cwd: !!js process.cwd()`），保存后桌面版热重载并启动 MCP 子进程，新建 DSH 会话即可看到 15 个 `mcp__sisyphus__*` 工具。DSH 没有自动注入 hook，靠 MCP `initialize.instructions` 引导模型主动检索/写入。
+
 ## MCP 工具
 
 `python3 -m sisyphus.server.mcp`（stdio，15 个工具）：

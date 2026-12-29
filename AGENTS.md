@@ -81,11 +81,19 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 - 关键版本差异：OpenCode v2.6.6 的 `context` hook 里 `event.messages` 元素为 `{id, role: "user", content: [{type: "text", text: "..."}]}`，兼容 `{type: "user", text}` 写法；注入用 `event.system.push({type: "text", text})`。
 - 旧字段 `plugin`（单数）与 `~/.config/opencode/mcp.json` 属 V1，V2 不读后者但仍处理前者；不要用 `src/sisyphus/agent/hooks.py` 做默认自动钩子（它指向 `~/.omo/personal` 旧池）。
 
+## DeepSeek Harness（DSH）集成（已配置并实测）
+
+- DSH 0.2.2-rc.2 桌面版自带 `@deepseek-ai/dsh-mcp-client`（在 app.asar 内，无需另装）。
+- 配置：`~/.dsh/profiles/desktop/cordis.patch.yml` 追加 `insert` 条目 `id: mcp-sisyphus`，`name: '@deepseek-ai/dsh-mcp-client'`，`config.serverName: sisyphus`，`transport: stdio`，`command` 用绝对路径 Python，`args: [-m, sisyphus.server.mcp]`，`env` 带 `PYTHONPATH` 与 `SISYPHUS_MEMORY_DIR`，`cwd: !!js process.cwd()`。
+- 生效方式：写入 patch 后 DSH 桌面版热重载并启动 MCP 子进程；旧会话需新建会话才能看到工具，无需重启 Host。
+- 工具以 `mcp__sisyphus__<tool>` 暴露（15 个）。DSH 无 OpenCode 式 `context` 自动注入，但 mcp-client 会把 server `initialize.instructions` 加入系统提示词，靠其引导模型主动调 `search_memory` / `get_context` / `search_sessions` / `write_memory`。
+- desktop profile 由 Electron 应用独占，CLI 不能 `--profile desktop`；验证 patch 语法用 `--profile web --patch <file> --dump-config`。
+
 ## 测试
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 477 passed
+python3 -m pytest -q          # 当前 478 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。
