@@ -156,3 +156,14 @@ class TestContextCleanliness:
         assert "DSH 打包" in out
         lines = [l for l in out.splitlines() if l.strip().startswith("[mem_")]
         assert lines and "DSH 打包" in lines[0], out
+
+
+def test_entry_elides_middle_keeps_tail_and_real_importance():
+    from sisyphus.memory.store import Memory
+    body = "开头结论：electron=43.0.0。" + ("过程细节" * 600) + "结尾铁律：必须 git init。"
+    m = Memory(id="mem_mid", types=["lesson"], title="长文", content=body, importance=7)
+    out = _format_entry(m, 0.17)
+    assert "importance=7" in out
+    assert "importance=0\n" not in out
+    assert "开头结论" in out and "结尾铁律：必须 git init。" in out
+    assert "get_memory" in out

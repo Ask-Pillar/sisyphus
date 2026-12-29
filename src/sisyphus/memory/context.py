@@ -21,18 +21,31 @@ logger = logging.getLogger(__name__)
 
 CONTEXT_HEADER = "<sisyphus_context>\n"
 CONTEXT_FOOTER = "</sisyphus_context>"
-ENTRY_TEMPLATE = "- [{type}] {title} ({memory_id}) | importance={score:.0f}\n  {content}\n"
+ENTRY_TEMPLATE = "- [{type}] {title} ({memory_id}) | importance={importance}\n  {content}\n"
+
+
+def _elide_middle(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    head = int(limit * 0.68)
+    tail = limit - head - 60
+    omitted = len(text) - head - tail
+    return (
+        text[:head]
+        + f"\n  …[省略中间 {omitted} 字，完整内容用 get_memory(id) 或 CLI show]…\n  "
+        + text[-tail:]
+    )
 
 
 def _format_entry(memory: Memory, score: float) -> str:
     title = (memory.title or "")[:120]
     raw_content = (memory.content or "").strip()
-    content = raw_content[:800] + "\n  …[truncated, call get_memory(id) or CLI show for full text]" if len(raw_content) > 800 else raw_content
+    content = _elide_middle(raw_content, 1200)
     return ENTRY_TEMPLATE.format(
         type=memory.types[0] if memory.types else "",
         title=title,
         memory_id=memory.id,
-        score=score,
+        importance=memory.importance,
         content=content,
     )
 
@@ -270,9 +283,9 @@ class AgentMemory:
 
     def _full_retrieve_for_turn(self, query: str) -> List[Tuple[Memory, float]]:
         try:
-            return self.retriever.retrieve(query=query, top_k=8, require_match=True)
+            return self.retriever.retrieve(query=query, top_k=5, require_match=True)
         except TypeError:
-            return self.retriever.retrieve(query=query, top_k=8)
+            return self.retriever.retrieve(query=query, top_k=5)
 
     def after_turn(self, turn: str = ""):
         """Call after each agent response. Auto-triggers pipeline and extraction if conditions met."""
