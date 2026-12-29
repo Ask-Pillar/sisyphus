@@ -74,7 +74,7 @@ class TestContextBuilder:
         agent = AgentMemory(store)
         store.create(title="Electron 43 打包", type="lesson", content="Electron 43.0.0 打包经验")
         # Topic shift from Electron to Docker triggers retrieval at turn 7
-        out = agent.before_turn("Docker compose 网络", turn=7, last_message="Electron 43 打包流程")
+        out = agent.before_turn("Electron 43 打包问题", turn=7, last_message="Docker compose 网络配置")
         assert agent._turn == 7
         assert "<sisyphus_context>" in out
         # Same-topic follow-up at turn 8 respects trigger skip
@@ -132,7 +132,7 @@ class TestContextCleanliness:
 
         monkeypatch.setattr(subprocess, "run", spy_run)
         agent = AgentMemory(store, cwd=cwd)
-        agent.before_turn("hello", turn=1)
+        agent.before_turn("hello", turn=1, include_project=True)
         assert calls == []
 
     def test_backoff_state_restorable_for_stateless_callers(self, tmp_path):

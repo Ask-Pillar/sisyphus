@@ -191,6 +191,7 @@ class AgentMemory:
         turn: Optional[int] = None,
         last_message: Optional[str] = None,
         tools_hint: bool = True,
+        include_project: bool = False,
         consecutive_misses: Optional[int] = None,
         backoff_until: Optional[int] = None,
     ) -> str:
@@ -236,7 +237,7 @@ class AgentMemory:
         inner_budget = max(0, max_chars - len(CONTEXT_HEADER) - len(CONTEXT_FOOTER))
         parts: List[str] = []
 
-        if self._turn == 1:
+        if include_project and self._turn == 1:
             project = self._sniff_project()
             if project:
                 parts.append(project)
@@ -251,7 +252,7 @@ class AgentMemory:
         if entries:
             parts.append(entries)
 
-        if tools_hint and entries and sum(len(p) for p in parts) + 430 <= inner_budget:
+        if tools_hint and (entries or self._turn == 1) and sum(len(p) for p in parts) + 430 <= inner_budget:
             parts.append(
                 "Memory tools: sisyphus MCP search_memory / get_memory / write_memory (name prefix per client), "
                 "or CLI: python3 /Users/landon/PycharmProjects/workspace/.omo/scripts/memory.py search \"<q>\" | show <id> | record <type> \"<title>\" -c \"<content>\"\n"
