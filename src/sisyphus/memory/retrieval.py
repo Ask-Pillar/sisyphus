@@ -516,11 +516,15 @@ class BM25Ranker:
             self._index()
 
     def _index(self):
+        from sisyphus.memory.tokenize import terms
+
         self.N = len(self.memories)
         total_len = 0
         for m in self.memories:
-            text = f"{m.title} {m.content} {' '.join(m.tags)}"
-            tokens = _tokenize(text)
+            tags = " ".join(m.tags or [])
+            # Title and tags are weighted 2x so exact title/identifier hits rank first.
+            text = f"{m.title or ''} {m.title or ''} {m.content or ''} {tags} {tags}"
+            tokens = terms(text)
             self.docs.append(tokens)
             total_len += len(tokens)
             seen = set(tokens)
@@ -536,7 +540,9 @@ class BM25Ranker:
         return math.log((self.N - n + 0.5) / (n + 0.5) + 1.0)
 
     def _score(self, query: str, doc_tokens: List[str], doc_len: int) -> float:
-        q_tokens = _tokenize(query)
+        from sisyphus.memory.tokenize import terms
+
+        q_tokens = terms(query)
         if not q_tokens:
             return 0.0
         score = 0.0
@@ -669,6 +675,9 @@ class ContextRetriever:
         return "B"
 
     def retrieve(self, query: str = "", top_k: int = 8, require_match: bool = False) -> List[Tuple[Memory, float]]:
+        if require_match and query.strip():
+            return self._retrieve_lexical_matched(query, top_k)
+
         path = self._choose_path(query)
 
         if path == "A" and self._tree is not None:
@@ -696,9 +705,52 @@ class ContextRetriever:
                 now = datetime.now(timezone.utc)
                 result = [(m, s * (1.0 + decay_score(m, now))) for m, s in bm_results]
 
-        if require_match and query.strip():
-            result = self._filter_relevant(result, query)
         return result
+
+    def _retrieve_lexical_matched(self, query: str, top_k: int) -> List[Tuple[Memory, float]]:
+        """Exact lexical search over the full memory pool with relevance filtering.
+
+        Used by MCP / CLI / auto-injection (require_match=True). Searching all raw +
+        refined memories avoids starving exact matches when the MOC type guess or the
+        7-day "hot" window excludes them. Only returned items get recall stats.
+        """
+        now = datetime.now(timezone.utc)
+        all_mems = list({m.id: m for m in self.store.list() + self.refined.list_refined()}.values())
+        candidates = [
+            m for m in all_mems
+            if not m.deleted and not m.dismissed
+        ]
+        relevant = self._filter_relevant([(m, 0.0) for m in candidates], query)
+        if not relevant:
+            return []
+        pool = [m for m, _ in relevant]
+        bm25 = BM25Ranker(pool)
+        bm25_results = bm25.search(query, top_k=top_k)
+        if not bm25_results:
+            return []
+
+        scored: List[Tuple[Memory, float]] = []
+        for m, bm_score in bm25_results:
+            ref_iso = m.last_recalled_at or m.created_at
+            days = 0.0
+            dt = _parse_dt(ref_iso) if ref_iso else None
+            if dt is not None:
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                days = max(0.0, (now - dt).total_seconds() / 86400.0)
+            recency = 0.5 ** (days / DECAY_HALF_LIFE_DAYS)
+            # BM25 dominates; recency/importance are tiny bounded tie-breakers.
+            score = bm_score * (1.0 + 0.03 * recency + 0.001 * (m.importance or 0))
+            scored.append((m, score))
+        scored.sort(key=lambda x: -x[1])
+        top = scored[:top_k]
+
+        for mem, _ in top:
+            try:
+                _update_recall_count(self.store, mem, now)
+            except Exception as exc:
+                logger.warning("Failed to update recall stats for %s: %s", mem.id, exc)
+        return top
 
     @staticmethod
     def _filter_relevant(results: List[Tuple[Memory, float]], query: str) -> List[Tuple[Memory, float]]:
