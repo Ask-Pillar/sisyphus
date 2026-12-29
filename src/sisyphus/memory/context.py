@@ -4,7 +4,7 @@ Called before each conversation turn to retrieve relevant memories
 and format them as a Markdown block for system prompt injection.
 
 Layers:
-    PERSIST — pinned + importance>=8 memories, always injected first (frozen in session)
+    PERSIST — status='pinned' memories, bounded size
     HOT — dynamic retrieval from ContextRetriever
     Initial awareness — git log + project tree on first turn
 """
@@ -21,34 +21,37 @@ logger = logging.getLogger(__name__)
 
 CONTEXT_HEADER = "<sisyphus_context>\n"
 CONTEXT_FOOTER = "</sisyphus_context>"
-ENTRY_TEMPLATE = "- [{type}] {title} | importance={score:.0f}\n  {content}\n"
+ENTRY_TEMPLATE = "- [{type}] {title} ({memory_id}) | importance={score:.0f}\n  {content}\n"
 
 
 def _format_entry(memory: Memory, score: float) -> str:
-    tags = ", ".join(memory.tags) if memory.tags else ""
-    title = memory.title
-    content = memory.content[:200] if memory.content else ""
+    title = (memory.title or "")[:120]
+    raw_content = (memory.content or "").strip()
+    content = raw_content[:800] + "\n  …[truncated, call get_memory(id) or CLI show for full text]" if len(raw_content) > 800 else raw_content
     return ENTRY_TEMPLATE.format(
         type=memory.types[0] if memory.types else "",
         title=title,
+        memory_id=memory.id,
         score=score,
         content=content,
     )
 
 
-def _format_context(memories: List[Tuple[Memory, float]], max_chars: int) -> str:
-    lines = [CONTEXT_HEADER]
-    char_count = len(CONTEXT_HEADER)
-
+def _format_entries(memories: List[Tuple[Memory, float]], max_chars: int) -> str:
+    lines: List[str] = []
+    char_count = 0
     for mem, score in memories:
         entry = _format_entry(mem, score)
-        if char_count + len(entry) > max_chars - len(CONTEXT_FOOTER):
+        if char_count + len(entry) > max_chars:
             break
         lines.append(entry)
         char_count += len(entry)
-
-    lines.append(CONTEXT_FOOTER)
     return "".join(lines)
+
+
+def _format_context(memories: List[Tuple[Memory, float]], max_chars: int) -> str:
+    budget = max(0, max_chars - len(CONTEXT_HEADER) - len(CONTEXT_FOOTER))
+    return CONTEXT_HEADER + _format_entries(memories, budget) + CONTEXT_FOOTER
 
 
 class MemoryContext:
@@ -67,6 +70,12 @@ class MemoryContext:
         self.refresh_interval = refresh_interval
         self._last_full_turn = 0
         self._cached = ""
+
+    def _full_retrieve(self, query: str, top_k: int):
+        try:
+            return self.retriever.retrieve(query=query, top_k=top_k, require_match=True)
+        except TypeError:
+            return self.retriever.retrieve(query=query, top_k=top_k)
 
     def build(
         self,
@@ -89,13 +98,13 @@ class MemoryContext:
             or turn_count - self._last_full_turn >= self.refresh_interval
         )
         if needs_full:
-            memories = self.retriever.retrieve(query=query, top_k=10)
+            memories = self._full_retrieve(query, 10)
             self._last_full_turn = turn_count
             self.store.clear_dirty()
         else:
             memories = self.retriever.retrieve_refined_only(query=query, top_k=5)
             if not memories:
-                memories = self.retriever.retrieve(query=query, top_k=10)
+                memories = self._full_retrieve(query, 10)
 
         self._cached = _format_context(memories, max_chars)
         return self._cached
@@ -124,6 +133,7 @@ class AgentMemory:
         subagent=None,
         refresh_interval: int = 5,
         reranker: Optional[object] = None,
+        cwd: Optional[Path] = None,
     ):
         from sisyphus.memory.retrieval import ContextRetriever
 
@@ -136,93 +146,132 @@ class AgentMemory:
         self.context = MemoryContext(self.retriever, self.store, refresh_interval)
         self._turn = 0
         self._persist_cache: Optional[str] = None
-        self._cwd = Path.cwd()
+        self._cwd = Path(cwd) if cwd is not None else Path.cwd()
         self._last_pipeline_turn = 0
         self._pipeline_cooldown = 3
         self._consecutive_misses = 0
         self._backoff_until = 0
         self._last_message = ""
 
-    def _load_persist(self) -> str:
-        if self._persist_cache is not None:
+    def _load_persist(self, max_chars: int = 900) -> str:
+        """Return pinned memories (status == 'pinned') only, bounded in size."""
+        if self._persist_cache is not None and len(self._persist_cache) <= max_chars:
             return self._persist_cache
 
-        all_mems = self.store.list()
-        persist_mems = [m for m in all_mems if getattr(m, 'pinned', False) or m.importance >= 8]
-        if not persist_mems:
+        pinned = [m for m in self.store.list() if m.status == "pinned"][:5]
+        if not pinned:
             self._persist_cache = ""
             return ""
 
-        lines = ["## PERSIST\n"]
-        for m in persist_mems:
-            content = (m.content or "")[:150]
-            lines.append(f"- [{'|'.join(m.types) if m.types else 'unknown'}] {m.title}\n  {content}\n")
-        self._persist_cache = "".join(lines)
-        return self._persist_cache
+        body = _format_entries([(m, float(m.importance)) for m in pinned], max_chars)
+        self._persist_cache = body
+        return body
 
     def _sniff_project(self) -> str:
+        if not (self._cwd / ".git").exists():
+            return ""
         lines = []
         try:
             result = subprocess.run(
                 ["git", "log", "-5", "--oneline"],
-                cwd=self._cwd, capture_output=True, text=True, timeout=3,
+                cwd=self._cwd, capture_output=True, text=True, timeout=2,
             )
             if result.returncode == 0 and result.stdout.strip():
-                lines.append("## Recent Commits\n")
+                lines.append(f"Recent commits ({self._cwd.name}):\n")
                 for commit in result.stdout.strip().split("\n")[:5]:
                     lines.append(f"  {commit}\n")
         except Exception:
             pass
         return "".join(lines)
 
-    def before_turn(self, query: str = "", max_chars: int = 4000) -> str:
-        """Call before each agent response. Uses trigger to decide retrieval depth."""
-        self._turn += 1
+    def before_turn(
+        self,
+        query: str = "",
+        max_chars: int = 4000,
+        turn: Optional[int] = None,
+        last_message: Optional[str] = None,
+        tools_hint: bool = True,
+        consecutive_misses: Optional[int] = None,
+        backoff_until: Optional[int] = None,
+    ) -> str:
+        """Return a single <sisyphus_context> block (or '' when nothing relevant to inject).
+
+        ``turn``, ``last_message``, ``consecutive_misses`` and ``backoff_until`` allow
+        stateless callers (plugin hook subprocess) to persist state externally.
+        """
+        if turn is not None and turn > 0:
+            self._turn = turn
+        else:
+            self._turn += 1
+        if consecutive_misses is not None:
+            self._consecutive_misses = consecutive_misses
+        if backoff_until is not None:
+            self._backoff_until = backoff_until
 
         from sisyphus.memory.trigger import should_retrieve_memory
 
+        prev_msg = self._last_message if last_message is None else last_message
+        store_dirty = self.store.is_dirty
+        force_first = self._turn == 1
+
         in_backoff = self._backoff_until > 0 and self._turn < self._backoff_until
-        if in_backoff:
+        if in_backoff and not store_dirty and not force_first:
+            self._last_message = query
             return ""
 
         trigger = should_retrieve_memory(query, self._turn, self._consecutive_misses,
-                                         last_message=self._last_message)
+                                         last_message=prev_msg)
         self._last_message = query
 
-        if not trigger.should_trigger and self._turn > 1:
+        if not trigger.should_trigger and not force_first and not store_dirty:
             self._consecutive_misses += 1
             if self._consecutive_misses >= 4:
-                skip = 2 ** (self._consecutive_misses - 3)
+                skip = 2 ** min(self._consecutive_misses - 3, 5)
                 self._backoff_until = self._turn + skip
             return ""
 
-        if trigger.should_trigger:
-            self._consecutive_misses = 0
-            self._backoff_until = 0
+        self._consecutive_misses = 0
+        self._backoff_until = 0
 
-        ctx = self.context.build(query=query, turn_count=self._turn, max_chars=max_chars)
-
-        persist = self._load_persist()
-        if persist:
-            persist_len = len(persist)
-            if persist_len < max_chars:
-                max_chars -= persist_len
-                ctx = self.context.build(query=query, turn_count=self._turn, max_chars=max_chars)
-            ctx = persist + ctx
+        inner_budget = max(0, max_chars - len(CONTEXT_HEADER) - len(CONTEXT_FOOTER))
+        parts: List[str] = []
 
         if self._turn == 1:
             project = self._sniff_project()
             if project:
-                ctx = project + ctx
+                parts.append(project)
 
-        ctx += (
-            "\n## Sisyphus Memory Tools\n"
-            "- search_memory — search memories by keyword\n"
-            "- write_memory — record a new memory\n"
-            "- memory_stats — show memory statistics\n"
-            "- list_memories — browse all memories\n"
-        )
-        return ctx
+        persist = self._load_persist(max_chars=min(900, inner_budget // 4)) if inner_budget > 600 else ""
+        if persist:
+            parts.append("Pinned:\n" + persist)
+
+        fixed_len = sum(len(p) for p in parts)
+        memories = self._full_retrieve_for_turn(query)
+        entries = _format_entries(memories, max(0, inner_budget - fixed_len - 500))
+        if entries:
+            parts.append(entries)
+
+        if tools_hint and sum(len(p) for p in parts) + 430 <= inner_budget:
+            parts.append(
+                "Memory tools: sisyphus MCP search_memory / get_memory / write_memory (name prefix per client), "
+                "or CLI: python3 /Users/landon/PycharmProjects/workspace/.omo/scripts/memory.py search \"<q>\" | show <id> | record <type> \"<title>\" -c \"<content>\"\n"
+                "Write only verified long-lived lessons or explicit user requests — no guesses, PIDs, or temporary progress.\n"
+            )
+
+        body = "".join(parts)
+        if not body.strip() or len(CONTEXT_HEADER + body + CONTEXT_FOOTER) > max_chars:
+            if body.strip() and max_chars > len(CONTEXT_HEADER) + len(CONTEXT_FOOTER):
+                body = body[:max_chars - len(CONTEXT_HEADER) - len(CONTEXT_FOOTER)]
+            else:
+                return ""
+        self.store.clear_dirty()
+        return CONTEXT_HEADER + body + CONTEXT_FOOTER
+
+    def _full_retrieve_for_turn(self, query: str) -> List[Tuple[Memory, float]]:
+        try:
+            return self.retriever.retrieve(query=query, top_k=8, require_match=True)
+        except TypeError:
+            return self.retriever.retrieve(query=query, top_k=8)
 
     def after_turn(self, turn: str = ""):
         """Call after each agent response. Auto-triggers pipeline and extraction if conditions met."""

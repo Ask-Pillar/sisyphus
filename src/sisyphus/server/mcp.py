@@ -46,9 +46,26 @@ def _setup():
     _store = MemoryStore(base_path=STORE_PATH)
     _refined = RefinedStore(base_path=STORE_PATH)
     _tree = TreeStore(base_path=STORE_PATH)
-    if not _tree.list_nodes(level=1):
-        TreeBuilder(_tree, _store, _refined).build()
-    _retriever = ContextRetriever(_store, _refined, subagent=None, tree=_tree)
+    # Query path uses direct BM25/TF-IDF over the store rather than a possibly
+    # stale prebuilt tree (building the tree on first search also slowed reads).
+    _retriever = ContextRetriever(_store, _refined, subagent=None, tree=None)
+
+
+def _memory_item(m, score: float = 0.0, max_chars: int = 4000) -> Dict[str, Any]:
+    content = m.content or ""
+    truncated = len(content) > max_chars
+    return {
+        "id": m.id,
+        "title": m.title,
+        "types": m.types,
+        "content": content[:max_chars] + ("\n…[truncated, use get_memory for full text]" if truncated else ""),
+        "tags": m.tags,
+        "importance": m.importance,
+        "score": round(score, 4),
+        "created_at": m.created_at,
+        "updated_at": m.updated_at,
+        "truncated": truncated,
+    }
 
 
 def _handle_write(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -57,25 +74,59 @@ def _handle_write(args: Dict[str, Any]) -> Dict[str, Any]:
     content = args.get("content", "")
     tags = args.get("tags", [])
     importance = args.get("importance", 5)
+    update_existing = args.get("update_existing", False)
+    source = args.get("source", "")
+    session_id = args.get("session_id", "")
     _setup()
-    mem = _store.create_if_new(title=title, type=mem_type, content=content, tags=tags, importance=importance)
-    return {"id": mem.id, "title": mem.title, "types": mem.types}
+    existing = _store.find_similar(title=title, types=[mem_type])
+    if existing is not None:
+        if update_existing:
+            updated = _store.update(
+                existing.id,
+                content=content if content else None,
+                tags=tags if tags else None,
+                importance=importance,
+            )
+            return {"id": updated.id, "title": updated.title, "types": updated.types,
+                    "created": False, "updated": True}
+        return {"id": existing.id, "title": existing.title, "types": existing.types,
+                "created": False, "updated": False,
+                "note": "Existing memory with same title+type returned. Pass update_existing=true to overwrite content."}
+    kwargs = dict(title=title, type=mem_type, content=content, tags=tags, importance=importance)
+    if source:
+        kwargs["source"] = source
+    if session_id:
+        kwargs["session_id"] = session_id
+    mem = _store.create_if_new(**kwargs)
+    return {"id": mem.id, "title": mem.title, "types": mem.types, "created": True, "updated": False}
 
 
 def _handle_search(args: Dict[str, Any]) -> Dict[str, Any]:
+    from sisyphus.memory.context import _format_context
     query = args.get("query", "")
     top_k = args.get("top_k", 5)
+    max_chars = args.get("max_chars", 6000)
     _setup()
-    results = _retriever.retrieve(query, top_k=top_k)
-    items = [{"title": m.title, "types": m.types, "content": m.content[:200], "tags": m.tags} for m, s in results]
-    return {"results": items, "count": len(items)}
+    try:
+        results = _retriever.retrieve(query, top_k=top_k, require_match=True)
+    except TypeError:
+        results = _retriever.retrieve(query, top_k=top_k)
+    items = [_memory_item(m, s) for m, s in results]
+    return {"results": items, "count": len(items), "context": _format_context(results, max_chars)}
 
 
 def _handle_context(args: Dict[str, Any]) -> Dict[str, Any]:
+    from sisyphus.memory.context import _format_context
+    query = args.get("query", "")
+    top_k = args.get("top_k", 8)
+    max_chars = args.get("max_chars", 3500)
     _setup()
-    results = _retriever.retrieve("", top_k=8)
-    items = [{"title": m.title, "types": m.types} for m, s in results]
-    return {"context": items, "count": len(items)}
+    try:
+        results = _retriever.retrieve(query, top_k=top_k, require_match=True)
+    except TypeError:
+        results = _retriever.retrieve(query, top_k=top_k)
+    items = [_memory_item(m, s, max_chars=1000) for m, s in results]
+    return {"context": _format_context(results, max_chars), "results": items, "count": len(items)}
 
 
 def _handle_stats(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -200,35 +251,41 @@ def _handle_list_pools(args: Dict[str, Any]) -> Dict[str, Any]:
 
 TOOLS: Dict[str, Dict[str, Any]] = {
     "write_memory": {
-        "description": "记录一条新记忆",
+        "description": "记录一条已验证的记忆（同名同类型去重；仅写入长效经验或用户明确要求记住的事实，勿写临时进度）",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "title": {"type": "string", "description": "记忆标题"},
-                "type": {"type": "string", "description": "记忆类型（lesson/pattern/note/idea 等）"},
-                "content": {"type": "string", "description": "记忆内容"},
+                "type": {"type": "string", "description": "记忆类型（lesson/pattern/decision/project_context/user_preference 等）"},
+                "content": {"type": "string", "description": "记忆内容（完整、自包含的结论与原因）"},
                 "tags": {"type": "array", "items": {"type": "string"}},
                 "importance": {"type": "integer", "description": "重要性 1-10"},
+                "source": {"type": "string", "description": "来源标注（如 user_explicit / verified_session）"},
+                "session_id": {"type": "string", "description": "来源会话 ID"},
+                "update_existing": {"type": "boolean", "description": "同名同类型已存在时是否更新其内容（默认 false）"},
             },
             "required": ["title"],
         },
     },
     "search_memory": {
-        "description": "搜索相关记忆，返回上下文块和记忆列表",
+        "description": "搜索相关记忆，返回上下文块 <sisyphus_context> 和带 id/完整内容的记忆列表",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "搜索关键词"},
                 "top_k": {"type": "integer", "description": "返回条数上限"},
+                "max_chars": {"type": "integer", "description": "context 块字符上限（默认 6000）"},
             },
         },
     },
     "get_context": {
-        "description": "获取当前查询相关的记忆上下文块（<sisyphus_context>），用于注入 agent prompt",
+        "description": "按 query 检索相关记忆并返回 <sisyphus_context> 上下文字符串与带 id 的结果列表",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "当前对话内容"},
+                "query": {"type": "string", "description": "当前用户问题或检索关键词"},
+                "top_k": {"type": "integer", "description": "返回条数上限（默认 8）"},
+                "max_chars": {"type": "integer", "description": "上下文块字符上限（默认 3500）"},
             },
         },
     },

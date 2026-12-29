@@ -49,12 +49,19 @@ def cmd_record(args):
 
 
 def cmd_search(args):
+    from sisyphus.memory.retrieval import ContextRetriever
     store = _store()
-    query = args.query.lower()
+    refined = _refined_store()
     results = []
-    for m in store.list():
-        if query in m.title.lower() or query in m.content.lower() or query in " ".join(m.tags).lower():
-            results.append(m)
+    try:
+        retriever = ContextRetriever(store, refined, subagent=None)
+        ranked = retriever.retrieve(args.query, top_k=20, require_match=True)
+        results = [m for m, _ in ranked]
+    except Exception:
+        query = args.query.lower()
+        for m in store.list():
+            if query in m.title.lower() or query in m.content.lower() or query in " ".join(m.tags).lower():
+                results.append(m)
     if not results:
         print(f"No memories match: {args.query}")
         return
