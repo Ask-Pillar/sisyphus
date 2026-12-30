@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "description": "Sisyphus memory retrieval eval set (private). Queries are phrased independently of memory titles to test retrieval, not title matching.",
+  "cases": [
+    {
+      "id": "q01",
+      "kind": "fact",
+      "query": "DSH 打包要固定哪个 Electron 版本",
+      "expect_ids": [
+        "mem_e27bcabbd32c"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q02",
+      "kind": "fact",
+      "query": "dsh-opencode-bridge 1.4.6 装不上的原因是什么",
+      "expect_ids": [
+        "mem_e27bcabbd32c"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q03",
+      "kind": "fact",
+      "query": "为什么不用 Qwen3-Embedding",
+      "expect_ids": [
+        "mem_4a2606aac298"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q04",
+      "kind": "fact",
+      "query": "记忆系统项目 GitHub 地址是什么",
+      "expect_ids": [
+        "mem_3c84fcda950b"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q05",
+      "kind": "fact",
+      "query": "时区从 UTC 改成上海是什么时候改的",
+      "expect_ids": [
+        "mem_3acce3ccedeb"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q06",
+      "kind": "fact",
+      "query": "免费 LLM 网关最后选了什么方案",
+      "expect_ids": [
+        "mem_e5956781098d"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q07",
+      "kind": "fact",
+      "query": "微信 bridge 僵尸进程怎么修",
+      "expect_ids": [
+        "mem_bb601aab6d4f"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q08",
+      "kind": "pref",
+      "query": "用户喜欢什么样的迭代方式",
+      "expect_ids": [
+        "mem_e9b792530625"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q09",
+      "kind": "fact",
+      "query": "NVIDIA API key 怎么配置才安全",
+      "expect_ids": [
+        "mem_ce57b74fa78b"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q10",
+      "kind": "fact",
+      "query": "记忆系统有个 bug 是 store 和 MOC 写同一文件",
+      "expect_ids": [
+        "mem_a7469e311c54"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q11",
+      "kind": "fact",
+      "query": "Sisyphus 自我评价是多少分",
+      "expect_ids": [
+        "mem_c05933383705"
+      ],
+      "forbid_ids": [],
+      "note": "词法差异：记忆里写的是'严格自评'，用户说'自我评价'；纯词法检索召回不到，属已知局限"
+    },
+    {
+      "id": "q12",
+      "kind": "fact",
+      "query": "软删除怎么实现才能保护原始数据",
+      "expect_ids": [
+        "mem_c0aab23f4a4c"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q13",
+      "kind": "fact",
+      "query": "hooks 配置导致 ACP agent 崩溃",
+      "expect_ids": [
+        "mem_2b8c179b676b"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q14",
+      "kind": "fact",
+      "query": "OpenCode v2.6.6 怎么挂载 Sisyphus MCP",
+      "expect_ids": [
+        "mem_1be7c1199250"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q15",
+      "kind": "fact",
+      "query": "DSH 桌面版怎么挂载 Sisyphus MCP",
+      "expect_ids": [
+        "mem_649d8f03c09f"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q16",
+      "kind": "fact",
+      "query": "四层耐久度分层架构是什么",
+      "expect_ids": [
+        "mem_80651403f65c"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q17",
+      "kind": "fact",
+      "query": "项目终极定位是什么",
+      "expect_ids": [
+        "mem_001c3dffa680"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q18",
+      "kind": "fact",
+      "query": "记忆分类改成多 types 解决什么问题",
+      "expect_ids": [
+        "mem_e6a5f7a58e79"
+      ],
+      "forbid_ids": [
+        "mem_4c3f5adc2033"
+      ]
+    },
+    {
+      "id": "q19",
+      "kind": "fact",
+      "query": "论文 v4 用了多少篇引用",
+      "expect_ids": [
+        "mem_0e17ee208a12"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "q20",
+      "kind": "fact",
+      "query": "Node 版本装在哪个路径",
+      "expect_ids": [
+        "mem_e27bcabbd32c"
+      ],
+      "forbid_ids": []
+    },
+    {
+      "id": "n01",
+      "kind": "noanswer",
+      "query": "量子引力波望远镜的校准参数",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n02",
+      "kind": "noanswer",
+      "query": "昨天火星探测器的着陆坐标",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n03",
+      "kind": "noanswer",
+      "query": "用户对咖啡品牌的偏好",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n04",
+      "kind": "noanswer",
+      "query": "区块链钱包的助记词放在哪个文件夹",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n05",
+      "kind": "noanswer",
+      "query": "用户的身份证号是多少",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n06",
+      "kind": "noanswer",
+      "query": "2027 年世界杯在哪个城市举办",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n07",
+      "kind": "noanswer",
+      "query": "Kubernetes 集群的 etcd 备份路径",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n08",
+      "kind": "noanswer",
+      "query": "用户最喜欢的编程字体",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n09",
+      "kind": "noanswer",
+      "query": "公司内部的报销审批流程",
+      "expect_ids": [],
+      "forbid_ids": []
+    },
+    {
+      "id": "n10",
+      "kind": "noanswer",
+      "query": "圆周率第 1000 位是多少",
+      "expect_ids": [],
+      "forbid_ids": []
+    }
+  ]
+}
