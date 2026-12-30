@@ -457,7 +457,7 @@ def _handle_request(msg: Dict[str, Any]):
                 "protocolVersion": "2024-11-05",
                 "serverInfo": {"name": "sisyphus-memory", "version": "1.0"},
                 "capabilities": {"tools": {}},
-                "instructions": "Sisyphus 长期记忆服务（无自动注入时由你主动调用）：回答涉及项目历史、环境约束、已验证结论或用户偏好前，先用 search_memory 或 get_context 检索（命中少就忽略，不相关不要硬套）；具体经过/报错原文用 search_sessions；用户要求记住已验证事实或沉淀长效坑点时用 write_memory（写前先 search_memory 查重，不要写 PID、进度、端口等易变状态）。",
+                "instructions": "Sisyphus 长期记忆服务（无自动注入时由你主动调用）：回答涉及项目历史、环境约束、已验证结论或用户偏好前，先用 search_memory 或 get_context 检索（命中少就忽略，不相关不要硬套）；具体经过/报错原文用 search_sessions；用户要求记住已验证事实或沉淀长效坑点时用 write_memory（写前先 search_memory 查重，不要写 PID、进度、端口等易变状态）。记忆里没有明确答案时直接说明没记录，不要拿相关但不等价的信息猜测。",
             },
         })
         return

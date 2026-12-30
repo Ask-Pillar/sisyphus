@@ -2,13 +2,12 @@
   "summary": {
     "cases": 500,
     "fact_cases": 470,
-    "hit_at_k": 0.9702,
-    "mrr": 0.91,
+    "hit_at_k": 0.97,
+    "fact_hit_at_k": 0.9702,
+    "mrr": 0.9086,
     "abstain_cases": 30,
-    "abstain_accuracy": 0.0,
-    "top_k": 5,
-    "latency_ms_p50": 442.2,
-    "latency_ms_p95": 624.3
+    "abstention_evidence_hit": 0.9667,
+    "top_k": 5
   },
   "rows": [
     {
@@ -1306,8 +1305,8 @@
         "sharegpt_Sionhxj_245",
         "89a9f6f5"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 2,
       "abstention": true,
       "latency_ms": 426.8
     },
@@ -1326,8 +1325,8 @@
         "375e27b9_2",
         "e839253d"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 447.0
     },
@@ -1346,8 +1345,8 @@
         "sharegpt_hn3IS1q_0",
         "375354d1_2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 420.3
     },
@@ -1366,8 +1365,8 @@
         "d0b0dabe",
         "529af165_2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 436.2
     },
@@ -1406,8 +1405,8 @@
         "ea3db78e_2",
         "f252001e"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 502.3
     },
@@ -2679,8 +2678,8 @@
         "answer_733e443a_abs_3",
         "4eff1baa"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 3,
       "abstention": true,
       "latency_ms": 522.8
     },
@@ -2701,8 +2700,8 @@
         "sharegpt_7uSzi6w_0",
         "ultrachat_187094"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 528.4
     },
@@ -2722,8 +2721,8 @@
         "sharegpt_2TxYMX9_0",
         "ultrachat_156831"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 538.5
     },
@@ -2743,8 +2742,8 @@
         "0944933f_1",
         "c1e170f0_1"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 509.1
     },
@@ -2764,8 +2763,8 @@
         "sharegpt_FACr5j1_0",
         "24b91514_2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 488.1
     },
@@ -2786,8 +2785,8 @@
         "e6cc6157_4",
         "answer_35c5419d_abs_3"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 2,
       "abstention": true,
       "latency_ms": 470.8
     },
@@ -4772,8 +4771,8 @@
         "sharegpt_l2SM5sp_0",
         "313404c6_2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 438.5
     },
@@ -4793,8 +4792,8 @@
         "d20bb5aa_1",
         "sharegpt_Hc0Zm6i_0"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 424.3
     },
@@ -4814,8 +4813,8 @@
         "bd8a4fcb_2",
         "6339aa1d_2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 417.0
     },
@@ -4835,8 +4834,8 @@
         "47103d08",
         "ultrachat_231397"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 500.3
     },
@@ -4856,8 +4855,8 @@
         "30e58d0c_2",
         "49a14a21_1"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 466.3
     },
@@ -4877,8 +4876,8 @@
         "66e58c90_2",
         "f5eb52d6"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 556.4
     },
@@ -7591,8 +7590,8 @@
         "1572cf8a",
         "59264d33_2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 378.1
     },
@@ -7612,8 +7611,8 @@
         "answer_e5131a1b_abs_1",
         "ultrachat_195762"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 4,
       "abstention": true,
       "latency_ms": 423.2
     },
@@ -7633,8 +7632,8 @@
         "sharegpt_WYQSZ3n_0",
         "b1793bba"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 348.4
     },
@@ -7654,8 +7653,8 @@
         "f10be626",
         "b192ae00_1"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 416.1
     },
@@ -7675,8 +7674,8 @@
         "d2335d72",
         "5e0e1fd8_3"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 372.3
     },
@@ -7696,8 +7695,8 @@
         "ultrachat_238311",
         "sharegpt_v6ZRge5_0"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 304.1
     },
@@ -9187,8 +9186,8 @@
         "a5286353_1",
         "24cb335f"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 367.2
     },
@@ -9208,8 +9207,8 @@
         "4445fe6c",
         "ca8286f2"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 388.0
     },
@@ -9229,8 +9228,8 @@
         "sharegpt_6dy7yyh_0",
         "ultrachat_182084"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 382.1
     },
@@ -9250,8 +9249,8 @@
         "sharegpt_asoSnhq_0",
         "fe6d8377_1"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 564.0
     },
@@ -9271,8 +9270,8 @@
         "e1b8999c_3",
         "91074ce7"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 468.0
     },
@@ -9292,8 +9291,8 @@
         "6b895848_1",
         "f8e8d445_1"
       ],
-      "hit": false,
-      "rank": null,
+      "hit": true,
+      "rank": 1,
       "abstention": true,
       "latency_ms": 528.2
     },

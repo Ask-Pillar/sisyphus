@@ -185,3 +185,12 @@ def test_mcp_initialize_instructions_guide_proactive_retrieval(tmp_path):
     instr = out["result"]["instructions"]
     assert "search_memory" in instr and "get_context" in instr and "search_sessions" in instr
     assert "忽略" in instr
+    assert "没记录" in instr and "不要拿相关但不等价的信息猜测" in instr
+
+
+def test_before_turn_hint_tells_model_not_to_guess(tmp_path):
+    store = MemoryStore(base_path=tmp_path / "mem")
+    store.create(title="Electron 43 打包", type="lesson", content="Electron 43.0.0 verified")
+    agent = AgentMemory(store)
+    out = agent.before_turn("Electron 43 打包", turn=1)
+    assert "say it is not recorded" in out

@@ -47,17 +47,21 @@ def _retrieve(retriever, query, top_k):
 
 
 def _score(rows, top_k):
+    """Retrieval metrics. `_abs` questions count by evidence-session retrieval,
+    not by an empty result: LongMemEval abstention is judged at answer time
+    (the model must say the information is not mentioned)."""
     abstain = [r for r in rows if r.get("abstention")]
     fact = [r for r in rows if not r.get("abstention")]
-    hit = sum(1 for r in fact if r["hit"])
-    mrr = sum((1.0 / r["rank"]) for r in fact if r.get("rank")) / len(fact) if fact else 0.0
+    hit = sum(1 for r in rows if r["hit"])
+    mrr = sum((1.0 / r["rank"]) for r in rows if r.get("rank")) / len(rows) if rows else 0.0
     return {
         "cases": len(rows),
         "fact_cases": len(fact),
-        "hit_at_k": round(hit / len(fact), 4) if fact else 0.0,
+        "hit_at_k": round(hit / len(rows), 4) if rows else 0.0,
+        "fact_hit_at_k": round(sum(1 for r in fact if r["hit"]) / len(fact), 4) if fact else 0.0,
         "mrr": round(mrr, 4),
         "abstain_cases": len(abstain),
-        "abstain_accuracy": round(sum(1 for r in abstain if r["hit"]) / len(abstain), 4) if abstain else None,
+        "abstention_evidence_hit": round(sum(1 for r in abstain if r["hit"]) / len(abstain), 4) if abstain else None,
         "top_k": top_k,
     }
 
@@ -131,74 +135,15 @@ def locomo_eval(limit: int, top_k: int):
     return rows
 
 
-def longmemeval_eval(limit: int, top_k: int):
-    data = json.loads((PUBLIC / "longmemeval_oracle.json").read_text(encoding="utf-8"))
-    rows = []
-    for inst in data[:limit] if limit else data:
-        sessions = inst.get("haystack_sessions", [])
-        dates = inst.get("haystack_dates", [])
-        memories = []
-        sess_index = []
-        for i, sess in enumerate(sessions):
-            date = dates[i] if i < len(dates) else ""
-            text = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in sess)
-            memories.append({"title": f"session {i}", "type": "conversation",
-                             "content": text, "tags": [inst["question_id"]]})
-            sess_index.append(i)
-        with tempfile.TemporaryDirectory(prefix="sisyphus-lme-") as td:
-            tmp = Path(td)
-            store = _build_store(tmp, memories)
-            refined = RefinedStore(base_path=tmp / "memory")
-            retriever = ContextRetriever(store, refined, subagent=None)
-            t0 = time.perf_counter()
-            results = _retrieve(retriever, inst["question"], top_k)
-            elapsed = time.perf_counter() - t0
-            titles = [m.title for m, _ in results]
-            expect = [s for s in (inst.get("answer_session_ids") or [])]
-            abstention = "_abs" in str(inst.get("question_id", ""))
-            if abstention:
-                hit = len(titles) == 0
-                rows.append({
-                    "dataset": "longmemeval", "id": inst["question_id"],
-                    "category": inst.get("question_type"), "query": inst["question"],
-                    "expect": [], "returned": titles, "hit": hit, "rank": None,
-                    "abstention": True, "latency_ms": round(elapsed * 1000, 1),
-                })
-                continue
-            # answer_session_ids are original ids; oracle sessions are indexed by order,
-            # so any returned session counts if its text contains the answer token.
-            answer = str(inst.get("answer", ""))
-            hit = False
-            rank = None
-            found_by_text = []
-            for m, _ in results:
-                if answer and answer.lower()[:40] and answer.lower()[:40] in m.content.lower():
-                    found_by_text.append(m.title)
-            any_evidence = any("has_answer" in str(s) for s in sessions)
-            # fallback: any session that has has_answer flag
-            if not found_by_text:
-                for m, _ in results:
-                    for i, sess in enumerate(sessions):
-                        if any(msg.get("has_answer") for msg in sess) and m.title == f"session {i}":
-                            found_by_text.append(m.title)
-                            break
-            hit = bool(found_by_text)
-            if hit:
-                for pos, t in enumerate(titles, 1):
-                    if t in found_by_text:
-                        rank = pos
-                        break
-            rows.append({
-                "dataset": "longmemeval", "id": inst["question_id"], "category": inst.get("question_type"),
-                "query": inst["question"], "expect": expect, "returned": titles,
-                "hit": hit, "rank": rank, "latency_ms": round(elapsed * 1000, 1),
-            })
-    return rows
+def _lme_eval(path: Path, dataset_name: str, limit: int, top_k: int):
+    """LongMemEval retrieval eval: each haystack session is one memory.
 
-
-def longmemeval_s_eval(limit: int, top_k: int):
-    """LongMemEval_S: full ~48-session haystack per question; measure evidence-session recall."""
-    data = json.loads((PUBLIC / "longmemeval_s.json").read_text(encoding="utf-8"))
+    Evidence hit = any answer_session_id in top-k. For `_abs` questions the
+    evidence is the `answer_*_abs` session (retrieval should surface it so an
+    answering model can see the information is absent); end-to-end abstention
+    is not measured here.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
     rows = []
     for inst in (data[:limit] if limit else data):
         sessions = inst.get("haystack_sessions", [])
@@ -206,7 +151,6 @@ def longmemeval_s_eval(limit: int, top_k: int):
         sess_ids = inst.get("haystack_session_ids", [])
         answer_sid = set(inst.get("answer_session_ids") or [])
         memories = []
-        # map session index -> original session id
         for i, sess in enumerate(sessions):
             date = dates[i] if i < len(dates) else ""
             text = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in sess)
@@ -216,7 +160,7 @@ def longmemeval_s_eval(limit: int, top_k: int):
                 "content": f"[{date}] {text}",
                 "tags": [sess_ids[i] if i < len(sess_ids) else str(i)],
             })
-        with tempfile.TemporaryDirectory(prefix="sisyphus-lmes-") as td:
+        with tempfile.TemporaryDirectory(prefix=f"sisyphus-{dataset_name}-") as td:
             tmp = Path(td)
             store = _build_store(tmp, memories)
             refined = RefinedStore(base_path=tmp / "memory")
@@ -225,21 +169,24 @@ def longmemeval_s_eval(limit: int, top_k: int):
             results = _retrieve(retriever, inst["question"], top_k)
             elapsed = time.perf_counter() - t0
             found_ids = [m.tags[0] for m, _ in results]
-            abstention = "_abs" in str(inst.get("question_id", ""))
-            if abstention:
-                hit = len(found_ids) == 0
-                rank = None
-            else:
-                hit = any(t in answer_sid for t in found_ids)
-                rank = next((pos for pos, t in enumerate(found_ids, 1) if t in answer_sid), None)
+            rank = next((pos for pos, sid in enumerate(found_ids, 1) if sid in answer_sid), None)
             rows.append({
-                "dataset": "longmemeval_s", "id": inst["question_id"],
+                "dataset": dataset_name, "id": inst["question_id"],
                 "category": inst.get("question_type"), "query": inst["question"],
                 "expect": sorted(answer_sid), "returned": found_ids,
-                "hit": hit, "rank": rank, "abstention": abstention,
+                "hit": rank is not None, "rank": rank,
+                "abstention": "_abs" in str(inst.get("question_id", "")),
                 "latency_ms": round(elapsed * 1000, 1),
             })
     return rows
+
+
+def longmemeval_eval(limit: int, top_k: int):
+    return _lme_eval(PUBLIC / "longmemeval_oracle.json", "longmemeval", limit, top_k)
+
+
+def longmemeval_s_eval(limit: int, top_k: int):
+    return _lme_eval(PUBLIC / "longmemeval_s.json", "longmemeval_s", limit, top_k)
 
 
 def main():

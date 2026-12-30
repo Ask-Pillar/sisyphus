@@ -270,6 +270,7 @@ class AgentMemory:
                 "Memory tools: sisyphus MCP search_memory / get_memory / write_memory (name prefix per client), "
                 "or CLI: python3 /Users/landon/PycharmProjects/workspace/.omo/scripts/memory.py search \"<q>\" | show <id> | record <type> \"<title>\" -c \"<content>\"\n"
                 "Write only verified long-lived lessons or explicit user requests — no guesses, PIDs, or temporary progress.\n"
+                "If retrieved memories do not answer the question, say it is not recorded; do not guess from related memories.\n"
             )
 
         body = "".join(parts)
