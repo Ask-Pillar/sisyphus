@@ -48,3 +48,15 @@ def test_select_cases_is_stratified_and_deterministic():
     assert len(a) == 10
     assert [x["question_id"] for x in a] == [x["question_id"] for x in b]
     assert {x["question_type"] for x in a} == {"temporal-reasoning", "multi-session"}
+
+
+def test_select_cases_keeps_abs_separate():
+    data = []
+    for i in range(20):
+        data.append({"question_id": f"f{i}", "question_type": "multi-session"})
+    for i in range(5):
+        data.append({"question_id": f"a{i}_abs", "question_type": "multi-session"})
+    picked = select_cases(data, 5, seed=1, max_abs=2)
+    assert len(picked) == 7
+    assert sum(1 for x in picked if "_abs" in x["question_id"]) == 2
+    assert sum(1 for x in picked if "_abs" not in x["question_id"]) == 5

@@ -224,30 +224,24 @@ def retrieve_context(inst: Dict[str, Any], top_k: int, max_chars: int = 6000):
 
 # ---------------------------------------------------------------- eval driver
 
-def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42):
-    if not limit or limit >= len(data):
-        return list(data)
+def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42, max_abs: int = 30):
+    """Random fact sample of size `limit` (type distribution roughly preserved) plus
+    up to `max_abs` abstention (`_abs`) questions, reported separately."""
     rng = random.Random(seed)
-    buckets: Dict[tuple, List[Dict[str, Any]]] = collections.defaultdict(list)
-    for inst in data:
-        key = (inst.get("question_type"), "_abs" in str(inst.get("question_id", "")))
-        buckets[key].append(inst)
-    for values in buckets.values():
-        rng.shuffle(values)
-    keys = sorted(buckets)
-    out: List[Dict[str, Any]] = []
-    while len(out) < limit and any(buckets[k] for k in keys):
-        for k in keys:
-            if buckets[k] and len(out) < limit:
-                out.append(buckets[k].pop())
-    return out
+    fact = [x for x in data if "_abs" not in str(x.get("question_id", ""))]
+    abs_cases = [x for x in data if "_abs" in str(x.get("question_id", ""))]
+    rng.shuffle(fact)
+    rng.shuffle(abs_cases)
+    selected_fact = fact[:limit] if limit else fact
+    selected_abs = abs_cases[:max_abs] if max_abs else []
+    return selected_fact + selected_abs
 
 
 def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
-        out_path: Path, seed: int, resume: bool) -> Dict[str, Any]:
+        out_path: Path, seed: int, resume: bool, max_abs: int = 30) -> Dict[str, Any]:
     path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
     data = json.loads(path.read_text(encoding="utf-8"))
-    cases = select_cases(data, limit, seed)
+    cases = select_cases(data, limit, seed, max_abs)
 
     rows: List[Dict[str, Any]] = []
     done_ids = set()
@@ -289,25 +283,32 @@ def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
 
 
 def summarize(rows: List[Dict[str, Any]], top_k: int, no_retrieval: bool) -> Dict[str, Any]:
-    total = len(rows)
-    correct = sum(1 for r in rows if r["judge_label"])
-    by_type: Dict[str, List[int]] = collections.defaultdict(list)
-    for r in rows:
-        by_type[str(r["category"])].append(1 if r["judge_label"] else 0)
+    fact = [r for r in rows if not r.get("abstention")]
     abs_rows = [r for r in rows if r.get("abstention")]
+
+    def acc(items):
+        return round(sum(1 for r in items if r["judge_label"]) / len(items), 4) if items else None
+
+    by_type: Dict[str, List[int]] = collections.defaultdict(list)
+    for r in fact:
+        by_type[str(r["category"])].append(1 if r["judge_label"] else 0)
     usage_in = sum((r.get("answer_usage") or {}).get("prompt_tokens", 0) for r in rows)
     usage_out = sum((r.get("answer_usage") or {}).get("completion_tokens", 0) for r in rows)
     return {
-        "cases": total,
-        "accuracy": round(correct / total, 4) if total else 0.0,
-        "by_type": {k: {"n": len(v), "acc": round(sum(v) / len(v), 4)} for k, v in sorted(by_type.items())},
+        "cases": len(rows),
+        "fact_cases": len(fact),
         "abstention_cases": len(abs_rows),
-        "abstention_accuracy": round(sum(1 for r in abs_rows if r["judge_label"]) / len(abs_rows), 4) if abs_rows else None,
-        "retrieval_hit_at_k": round(sum(1 for r in rows if r.get("retrieval_hit")) / total, 4) if total else 0.0,
+        "accuracy": acc(rows),
+        "fact_accuracy": acc(fact),
+        "abstention_accuracy": acc(abs_rows),
+        "by_type": {k: {"n": len(v), "acc": round(sum(v) / len(v), 4)} for k, v in sorted(by_type.items())},
+        "retrieval_hit_at_k": round(sum(1 for r in rows if r.get("retrieval_hit")) / len(rows), 4) if rows else 0.0,
+        "fact_retrieval_hit_at_k": round(sum(1 for r in fact if r.get("retrieval_hit")) / len(fact), 4) if fact else 0.0,
+        "abstention_retrieval_hit_at_k": round(sum(1 for r in abs_rows if r.get("retrieval_hit")) / len(abs_rows), 4) if abs_rows else None,
         "top_k": top_k,
         "no_retrieval": no_retrieval,
-        "avg_context_chars": round(sum(r.get("context_chars", 0) for r in rows) / total, 1) if total else 0.0,
-        "avg_answer_latency_ms": round(sum(r.get("answer_latency_ms", 0) for r in rows) / total, 1) if total else 0.0,
+        "avg_context_chars": round(sum(r.get("context_chars", 0) for r in rows) / len(rows), 1) if rows else 0.0,
+        "avg_answer_latency_ms": round(sum(r.get("answer_latency_ms", 0) for r in rows) / len(rows), 1) if rows else 0.0,
         "prompt_tokens_total": usage_in,
         "completion_tokens_total": usage_out,
     }
@@ -326,6 +327,7 @@ def main():
     ap.add_argument("--top-k", type=int, default=5)
     ap.add_argument("--no-retrieval", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--max-abs", type=int, default=30)
     ap.add_argument("--out", default="")
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()
@@ -339,7 +341,7 @@ def main():
     llm = LLM(api_key, base_url, model, judge_model)
 
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
-    result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume)
+    result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume, args.max_abs)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 
