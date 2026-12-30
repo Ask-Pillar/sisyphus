@@ -15,8 +15,19 @@
 |---|---|---|---|---|---|
 | 私有评测集 | 30（20 事实 + 10 弃答） | 0.9500 | 0.8517 | 1.0000（返回空） | 143 / 157 ms |
 | LoCoMo | 200 QA（前 2 段对话） | 0.5350 | 0.3663 | n/a | 592 / 777 ms |
+| **LoCoMo（全量）** | **1,986 QA（10 段对话全部）** | **0.5378** | **0.4051** | **n/a** | **857 / 1511 ms** |
 | LongMemEval oracle | 100（94 事实 + 6 `_abs`） | 1.0000 | 1.0000 | 1.0000 | 66 / 145 ms |
 | **LongMemEval S（全量）** | **500（470 事实 + 30 `_abs`）** | **0.9700** | **0.9086** | **0.9667（29/30）** | **442 / 624 ms** |
+
+### LoCoMo 全量按类别（1,986 题）
+
+| 类别 | Hit@5 | 样本 |
+|---|---|---|
+| 1 single-hop | 0.344 | 282 |
+| 2 temporal | 0.595 | 321 |
+| 3 multi-hop | 0.292 | 96 |
+| 4 open-domain | 0.587 | 841 |
+| 5 adversarial | 0.578 | 446 |
 
 ### LongMemEval S 全量按题型（500 题）
 
@@ -34,7 +45,7 @@
 
 1. **LongMemEval S 全量 97.0%**：该基准的问题多是原话引用型（"What degree did I graduate with?"），目标 session 里含关键短语，纯词法 BM25 在约 48 个 session 的 haystack 上召回很强。**但这只是检索命中，不代表回答正确**——从 session 原文抽取答案并推理这一步没测。
 2. **弃答：之前的 0/30 是评测口径错误**。`_abs` 题的 evidence session（`answer_*_abs`）其实检索到了 29/30；LongMemEval 的 abstention 是端到端回答指标（模型要回答“未提及”），不是“检索返回空”。已修正 `public_eval.py`，并在 MCP `initialize.instructions` 和 `before_turn` 的工具提示里加了“检索到的记忆没有明确答案就直说没记录，不要拿相关但不等价的信息猜测”。端到端弃答需要回答模型 + judge，尚未测。
-3. **LoCoMo 53.5%**：题面多为改写/推断（如问 "research" 对应 "Researching adoption agencies"），纯词法不做语义匹配，命中率低。这是无 embedding 的直接代价。
+3. **LoCoMo 全量 53.78%（200 题样本 53.5% 一致）**：题面多为改写/推断（如问 "research" 对应 "Researching adoption agencies"），纯词法不做语义匹配，命中率低；single-hop 34.4%、multi-hop 29.2% 最弱，temporal/open-domain 约 59%。这是无 embedding 的直接代价。
 4. **single-session-preference 0.833**：偏好类问题需要从对话里提炼“用户会喜欢什么”，纯词法召回证据轮次较难。
 5. **延迟**：LongMemEval S 每题约 48 session，p50 442ms；LoCoMo 每题约 300 turn，592ms。
 
