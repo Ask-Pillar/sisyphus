@@ -17,11 +17,24 @@
 | LoCoMo | 200 QA（前 2 段对话） | 0.5350 | 0.3663 | n/a | 592 / 777 ms |
 | LongMemEval oracle | 100（94 事实 + 6 弃答） | 1.0000 | 0.9415 | 0.00 | 70 / 131 ms |
 | LongMemEval S | 100（94 事实 + 6 弃答） | 0.9894 | 0.9351 | 0.00 | 443 / 1114 ms |
+| **LongMemEval S（全量）** | **500（470 事实 + 30 弃答）** | **0.9702** | **0.9100** | **0.00** | **442 / 624 ms** |
+
+### LongMemEval S 全量按题型（500 题）
+
+| 题型 | Hit@5 | 样本 |
+|---|---|---|
+| knowledge-update | 1.000 | 72 |
+| single-session-assistant | 1.000 | 56 |
+| single-session-user | 1.000 | 64 |
+| multi-session | 0.967 | 121 |
+| temporal-reasoning | 0.961 | 127 |
+| single-session-preference | 0.833 | 30 |
+| abstention（`_abs`） | 0.000 | 30 |
 
 ## 解读
 
-1. **LongMemEval S 98.9%**：该基准的问题是原话引用型（"What degree did I graduate with?"），目标 session 里原文含关键短语，纯词法 BM25 很容易命中 48 个 session 里的目标。说明 Sisyphus 的“全量池 + require_match”在长 haystack 上召回不错；但**不代表能回答**（还需要从 session 原文里抽取答案，这一步没测）。
-2. **弃答 0/6**：LongMemEval 的 `_abs` 题，Sisyphus 的 require_match 仍会返回 top-5 非证据 session——因为问题里的词在 haystack 里总能凑到一些。**这是当前最大的短板**，和私有集 100% 弃答形成反差（私有集是人为构造的无关题，公开集的弃答题更接近“有相关词但无答案”）。
+1. **LongMemEval S 全量 97.0%（100 题样本 98.9%）**：该基准的问题是原话引用型（"What degree did I graduate with?"），目标 session 里原文含关键短语，纯词法 BM25 很容易命中 48 个 session 里的目标。说明 Sisyphus 的“全量池 + require_match”在长 haystack 上召回不错；但**不代表能回答**（还需要从 session 原文里抽取答案，这一步没测）。
+2. **弃答 0/30（全量）/ 0/6（样本）**：LongMemEval 的 `_abs` 题，Sisyphus 的 require_match 仍会返回 top-5 非证据 session——因为问题里的词在 haystack 里总能凑到一些。**这是当前最大的短板**，和私有集 100% 弃答形成反差（私有集是人为构造的无关题，公开集的弃答题更接近“有相关词但无答案”）。
 3. **LoCoMo 53.5%**：题面多为改写/推断（如问 "research" 对应 "Researching adoption agencies"），纯词法不做语义匹配，命中率低。这是无 embedding 的直接代价。
 4. **延迟**：LongMemEval S 每题约 48 session，p50 443ms，仍在可接受范围；LoCoMo 每题约 300 turn，591ms。
 
