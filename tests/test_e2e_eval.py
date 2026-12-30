@@ -1,0 +1,50 @@
+"""Unit tests for the end-to-end QA eval prompts and sampling (no network)."""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "evals"))
+
+from e2e_qa import build_answer_messages, judge_prompt, parse_judge, select_cases  # noqa: E402
+
+
+def test_answer_prompt_includes_context_and_abstention_guard():
+    msgs = build_answer_messages("What is my hamster's name?", "(no relevant memories found)", "2024-01-01")
+    user = msgs[1]["content"]
+    assert "Memory excerpts" in user and "What is my hamster's name?" in user
+    assert "Current date: 2024-01-01" in user
+    assert "not mentioned" in msgs[0]["content"].lower()
+    assert "Do not guess" in msgs[0]["content"]
+
+
+def test_judge_prompt_abstention_template():
+    p = judge_prompt("multi-session", "Q?", "Explanation text", "model says not mentioned", abstention=True)
+    assert "unanswerable" in p and "Explanation: Explanation text" in p
+    assert "model says not mentioned" in p
+
+
+def test_judge_prompt_preference_uses_rubric():
+    p = judge_prompt("single-session-preference", "Q?", "Rubric text", "answer")
+    assert "Rubric: Rubric text" in p and "personal information correctly" in p
+
+
+def test_judge_prompt_knowledge_update_accepts_updated_answer():
+    p = judge_prompt("knowledge-update", "Q?", "gold", "answer")
+    assert "updated answer is the required answer" in p
+
+
+def test_parse_judge():
+    assert parse_judge("Yes") and parse_judge("yes.")
+    assert not parse_judge("No") and not parse_judge("")
+
+
+def test_select_cases_is_stratified_and_deterministic():
+    data = []
+    for i in range(40):
+        data.append({"question_id": f"q{i}", "question_type": "temporal-reasoning" if i % 2 else "multi-session"})
+    a = select_cases(data, 10, seed=42)
+    b = select_cases(data, 10, seed=42)
+    assert len(a) == 10
+    assert [x["question_id"] for x in a] == [x["question_id"] for x in b]
+    assert {x["question_type"] for x in a} == {"temporal-reasoning", "multi-session"}

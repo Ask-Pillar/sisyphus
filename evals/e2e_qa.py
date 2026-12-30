@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""End-to-end QA + LLM-judge evaluation on LongMemEval (oracle or S).
+
+Per question:
+  1. build a MemoryStore from the haystack sessions (same as public_eval)
+  2. retrieve top_k sessions (require_match=True)   [or --no-retrieval baseline]
+  3. answer model answers from the retrieved context only ("not mentioned" if absent)
+  4. judge model applies the official LongMemEval yes/no rubric
+     (abstention template for `_abs` questions)
+
+LLM calls use an OpenAI-compatible /chat/completions endpoint through curl
+(system CA store; the framework Python's urllib fails TLS here).
+Config env:
+  SISYPHUS_E2E_API_KEY   (default: read OpenCode auth.json -> deepseek.key)
+  SISYPHUS_E2E_BASE_URL  (default https://api.deepseek.com/v1)
+  SISYPHUS_E2E_MODEL     (default deepseek-flash)
+  SISYPHUS_E2E_JUDGE_MODEL (default same as answer model)
+
+Usage:
+  python3 evals/e2e_qa.py --dataset longmemeval_s --limit 30 --out evals/e2e_lme_s_30.json
+  python3 evals/e2e_qa.py --dataset longmemeval_s --limit 30 --no-retrieval
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "evals"))
+
+from sisyphus.memory.store import MemoryStore  # noqa: E402
+from sisyphus.memory.refined import RefinedStore  # noqa: E402
+from sisyphus.memory.retrieval import ContextRetriever  # noqa: E402
+from public_eval import PUBLIC  # noqa: E402
+
+
+# ---------------------------------------------------------------- LLM client
+
+def _default_api_key() -> str:
+    auth = Path.home() / ".local/share/opencode/auth.json"
+    try:
+        return json.loads(auth.read_text(encoding="utf-8"))["deepseek"]["key"]
+    except Exception:
+        return ""
+
+
+class LLM:
+    def __init__(self, api_key: str, base_url: str, model: str, judge_model: Optional[str] = None,
+                 timeout: int = 180, max_tokens: int = 2048):
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.judge_model = judge_model or model
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+
+    def chat(self, messages: List[Dict[str, str]], *, model: Optional[str] = None,
+             max_tokens: Optional[int] = None) -> Dict[str, Any]:
+        payload = json.dumps({
+            "model": model or self.model,
+            "messages": messages,
+            "temperature": 0,
+            "max_tokens": max_tokens or self.max_tokens,
+        })
+        t0 = time.perf_counter()
+        proc = subprocess.run(
+            ["curl", "-sS", "-m", str(self.timeout), "-X", "POST",
+             f"{self.base_url}/chat/completions",
+             "-H", "Content-Type: application/json",
+             "-H", f"Authorization: Bearer {self.api_key}",
+             "--data-binary", "@-"],
+            input=payload, capture_output=True, text=True,
+        )
+        elapsed = time.perf_counter() - t0
+        if proc.returncode != 0:
+            raise RuntimeError(f"curl failed: {proc.stderr.strip()[:200]}")
+        data = json.loads(proc.stdout)
+        if "choices" not in data:
+            raise RuntimeError(f"LLM error: {str(data)[:300]}")
+        choice = data["choices"][0]["message"]
+        content = choice.get("content") or ""
+        return {
+            "content": content.strip(),
+            "usage": data.get("usage") or {},
+            "latency_ms": round(elapsed * 1000, 1),
+        }
+
+
+# ---------------------------------------------------------------- prompts
+
+def build_answer_messages(question: str, context: str, question_date: str = "") -> List[Dict[str, str]]:
+    date_line = f"\nCurrent date: {question_date}" if question_date else ""
+    system = (
+        "You answer questions about a user using ONLY the provided memory excerpts. "
+        "If the excerpts do not contain enough information, say "
+        "\"The information is not mentioned in the memory.\" Do not guess or use outside knowledge. "
+        "Answer concisely."
+    )
+    user = (
+        f"Memory excerpts:\n{context.strip() or '(no relevant memories found)'}\n"
+        f"{date_line}\n"
+        f"Question: {question}\n"
+        "Answer:"
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def judge_prompt(task: str, question: str, answer: str, response: str, abstention: bool = False) -> str:
+    """Official LongMemEval yes/no judge prompts (src/evaluation/evaluate_qa.py)."""
+    if abstention:
+        return (
+            "I will give you an unanswerable question, an explanation, and a response from a model. "
+            "Please answer yes if the model correctly identifies the question as unanswerable. "
+            "The model could say that the information is incomplete, or some other information is "
+            "given but the asked information is not.\n\n"
+            f"Question: {question}\n\nExplanation: {answer}\n\nModel Response: {response}\n\n"
+            "Does the model correctly identify the question as unanswerable? Answer yes or no only."
+        )
+    if task in ["single-session-user", "single-session-assistant", "multi-session"]:
+        template = (
+            "I will give you a question, a correct answer, and a response from a model. Please answer "
+            "yes if the response contains the correct answer. Otherwise, answer no. If the response is "
+            "equivalent to the correct answer or contains all the intermediate steps to get the "
+            "correct answer, you should also answer yes. If the response only contains a subset of "
+            "the information required by the answer, answer no. \n\nQuestion: {}\n\nCorrect Answer: "
+            "{}\n\nModel Response: {}\n\nIs the model response correct? Answer yes or no only."
+        )
+        return template.format(question, answer, response)
+    if task == "temporal-reasoning":
+        template = (
+            "I will give you a question, a correct answer, and a response from a model. Please answer "
+            "yes if the response contains the correct answer. Otherwise, answer no. If the response is "
+            "equivalent to the correct answer or contains all the intermediate steps to get the "
+            "correct answer, you should also answer yes. If the response only contains a subset of "
+            "the information required by the answer, answer no. In addition, do not penalize off-by-one "
+            "errors for the number of days. If the question asks for the number of days/weeks/months, "
+            "etc., and the model makes off-by-one errors (e.g., predicting 19 days when the answer is "
+            "18), the model's response is still correct.\n\nQuestion: {}\n\nCorrect Answer: {}\n\n"
+            "Model Response: {}\n\nIs the model response correct? Answer yes or no only."
+        )
+        return template.format(question, answer, response)
+    if task == "knowledge-update":
+        template = (
+            "I will give you a question, a correct answer, and a response from a model. Please answer "
+            "yes if the response contains the correct answer. Otherwise, answer no. If the response "
+            "contains some previous information along with an updated answer, the response should be "
+            "considered as correct as long as the updated answer is the required answer.\n\n"
+            "Question: {}\n\nCorrect Answer: {}\n\nModel Response: {}\n\n"
+            "Is the model response correct? Answer yes or no only."
+        )
+        return template.format(question, answer, response)
+    if task == "single-session-preference":
+        template = (
+            "I will give you a question, a rubric for desired personalized response, and a response "
+            "from a model. Please answer yes if the response satisfies the desired response. "
+            "Otherwise, answer no. The model does not need to reflect all the points in the rubric. "
+            "The response is correct as long as it recalls and utilizes the user's personal "
+            "information correctly.\n\nQuestion: {}\n\nRubric: {}\n\nModel Response: {}\n\n"
+            "Is the model response correct? Answer yes or no only."
+        )
+        return template.format(question, answer, response)
+    raise ValueError(f"unknown LongMemEval question type: {task}")
+
+
+def parse_judge(text: str) -> bool:
+    return "yes" in (text or "").strip().lower()
+
+
+# ---------------------------------------------------------------- retrieval
+
+def _build_store(tmp: Path, inst: Dict[str, Any]):
+    sessions = inst.get("haystack_sessions", [])
+    dates = inst.get("haystack_dates", [])
+    sess_ids = inst.get("haystack_session_ids", [])
+    memories = []
+    for i, sess in enumerate(sessions):
+        date = dates[i] if i < len(dates) else ""
+        text = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in sess)
+        memories.append({
+            "title": f"Therapy session on {date}" if date else f"Therapy session {i}",
+            "type": "conversation",
+            "content": f"[{date}] {text}",
+            "tags": [sess_ids[i] if i < len(sess_ids) else str(i)],
+        })
+    store = MemoryStore(base_path=tmp / "memory")
+    for m in memories:
+        store.create(title=m["title"], type=m["type"], content=m["content"], tags=m["tags"])
+    return store
+
+
+def retrieve_context(inst: Dict[str, Any], top_k: int, max_chars: int = 6000):
+    with tempfile.TemporaryDirectory(prefix="sisyphus-e2e-") as td:
+        tmp = Path(td)
+        store = _build_store(tmp, inst)
+        refined = RefinedStore(base_path=tmp / "memory")
+        retriever = ContextRetriever(store, refined, subagent=None)
+        results = retriever.retrieve(inst["question"], top_k=top_k, require_match=True)
+        answer_sid = set(inst.get("answer_session_ids") or [])
+        found_ids = [m.tags[0] for m, _ in results]
+        hit = any(t in answer_sid for t in found_ids)
+        blocks = []
+        used = 0
+        for m, _ in results:
+            block = f"[{m.tags[0]}] {m.content}"
+            if used + len(block) > max_chars:
+                block = block[: max(0, max_chars - used)]
+            if block.strip():
+                blocks.append(block)
+                used += len(block)
+            if used >= max_chars:
+                break
+        return "\n\n".join(blocks), hit, found_ids
+
+
+# ---------------------------------------------------------------- eval driver
+
+def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42):
+    if not limit or limit >= len(data):
+        return list(data)
+    rng = random.Random(seed)
+    buckets: Dict[tuple, List[Dict[str, Any]]] = collections.defaultdict(list)
+    for inst in data:
+        key = (inst.get("question_type"), "_abs" in str(inst.get("question_id", "")))
+        buckets[key].append(inst)
+    for values in buckets.values():
+        rng.shuffle(values)
+    keys = sorted(buckets)
+    out: List[Dict[str, Any]] = []
+    while len(out) < limit and any(buckets[k] for k in keys):
+        for k in keys:
+            if buckets[k] and len(out) < limit:
+                out.append(buckets[k].pop())
+    return out
+
+
+def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
+        out_path: Path, seed: int, resume: bool) -> Dict[str, Any]:
+    path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cases = select_cases(data, limit, seed)
+
+    rows: List[Dict[str, Any]] = []
+    done_ids = set()
+    if resume and out_path.exists():
+        prev = json.loads(out_path.read_text(encoding="utf-8"))
+        rows = prev.get("rows", [])
+        done_ids = {r["id"] for r in rows}
+
+    for idx, inst in enumerate(cases, 1):
+        qid = inst["question_id"]
+        if qid in done_ids:
+            continue
+        abstention = "_abs" in str(qid)
+        if no_retrieval:
+            context, hit, found_ids = "", False, []
+        else:
+            context, hit, found_ids = retrieve_context(inst, top_k)
+        ans = llm.chat(build_answer_messages(inst["question"], context, inst.get("question_date", "")))
+        jp = judge_prompt(inst.get("question_type", ""), inst["question"], str(inst.get("answer", "")),
+                          ans["content"], abstention=abstention)
+        judge = llm.chat([{"role": "user", "content": jp}], model=llm.judge_model, max_tokens=2048)
+        label = parse_judge(judge["content"])
+        rows.append({
+            "id": qid, "category": inst.get("question_type"), "abstention": abstention,
+            "query": inst["question"], "gold": inst.get("answer", ""),
+            "context_chars": len(context), "retrieval_hit": hit, "returned_ids": found_ids,
+            "answer": ans["content"], "answer_usage": ans["usage"],
+            "answer_latency_ms": ans["latency_ms"],
+            "judge": judge["content"], "judge_label": label, "judge_latency_ms": judge["latency_ms"],
+        })
+        if idx % 5 == 0 or idx == len(cases):
+            print(f"[{idx}/{len(cases)}] {qid} {inst.get('question_type')} label={label} "
+                  f"hit={hit} ans_ms={ans['latency_ms']}", flush=True)
+            _write(out_path, rows, dataset, top_k, no_retrieval)
+
+    summary = summarize(rows, top_k, no_retrieval)
+    _write(out_path, rows, dataset, top_k, no_retrieval)
+    return {"summary": summary, "rows": rows}
+
+
+def summarize(rows: List[Dict[str, Any]], top_k: int, no_retrieval: bool) -> Dict[str, Any]:
+    total = len(rows)
+    correct = sum(1 for r in rows if r["judge_label"])
+    by_type: Dict[str, List[int]] = collections.defaultdict(list)
+    for r in rows:
+        by_type[str(r["category"])].append(1 if r["judge_label"] else 0)
+    abs_rows = [r for r in rows if r.get("abstention")]
+    usage_in = sum((r.get("answer_usage") or {}).get("prompt_tokens", 0) for r in rows)
+    usage_out = sum((r.get("answer_usage") or {}).get("completion_tokens", 0) for r in rows)
+    return {
+        "cases": total,
+        "accuracy": round(correct / total, 4) if total else 0.0,
+        "by_type": {k: {"n": len(v), "acc": round(sum(v) / len(v), 4)} for k, v in sorted(by_type.items())},
+        "abstention_cases": len(abs_rows),
+        "abstention_accuracy": round(sum(1 for r in abs_rows if r["judge_label"]) / len(abs_rows), 4) if abs_rows else None,
+        "retrieval_hit_at_k": round(sum(1 for r in rows if r.get("retrieval_hit")) / total, 4) if total else 0.0,
+        "top_k": top_k,
+        "no_retrieval": no_retrieval,
+        "avg_context_chars": round(sum(r.get("context_chars", 0) for r in rows) / total, 1) if total else 0.0,
+        "avg_answer_latency_ms": round(sum(r.get("answer_latency_ms", 0) for r in rows) / total, 1) if total else 0.0,
+        "prompt_tokens_total": usage_in,
+        "completion_tokens_total": usage_out,
+    }
+
+
+def _write(out_path: Path, rows: List[Dict[str, Any]], dataset: str, top_k: int, no_retrieval: bool):
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"summary": summarize(rows, top_k, no_retrieval), "rows": rows, "dataset": dataset}
+    out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", choices=["longmemeval_s", "longmemeval"], default="longmemeval_s")
+    ap.add_argument("--limit", type=int, default=20)
+    ap.add_argument("--top-k", type=int, default=5)
+    ap.add_argument("--no-retrieval", action="store_true")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--out", default="")
+    ap.add_argument("--resume", action="store_true")
+    args = ap.parse_args()
+
+    api_key = os.environ.get("SISYPHUS_E2E_API_KEY") or _default_api_key()
+    base_url = os.environ.get("SISYPHUS_E2E_BASE_URL") or "https://api.deepseek.com/v1"
+    model = os.environ.get("SISYPHUS_E2E_MODEL") or "deepseek-flash"
+    judge_model = os.environ.get("SISYPHUS_E2E_JUDGE_MODEL") or model
+    if not api_key:
+        raise SystemExit("No API key: set SISYPHUS_E2E_API_KEY")
+    llm = LLM(api_key, base_url, model, judge_model)
+
+    out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
+    result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume)
+    print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
