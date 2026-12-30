@@ -55,19 +55,70 @@ def _default_api_key() -> str:
 
 
 class LLM:
-    def __init__(self, api_key: str, base_url: str, model: str, judge_model: Optional[str] = None,
-                 timeout: int = 180, max_tokens: int = 2048):
+    def __init__(self, api_key: str = "", base_url: str = "", model: str = "",
+                 judge_model: Optional[str] = None, timeout: int = 180, max_tokens: int = 2048,
+                 backend: str = "curl", opencode_home: str = "", opencode_cwd: str = ""):
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.judge_model = judge_model or model
         self.timeout = timeout
         self.max_tokens = max_tokens
+        self.backend = backend
+        self.opencode_home = opencode_home
+        self.opencode_cwd = opencode_cwd or tempfile.gettempdir()
+
+    def _chat_opencode(self, prompt: str, model: str) -> Dict[str, Any]:
+        env = dict(os.environ)
+        if self.opencode_home:
+            env["HOME"] = self.opencode_home
+        t0 = time.perf_counter()
+        proc = None
+        for attempt in range(1, 4):
+            proc = subprocess.run(
+                ["opencode", "run", "--format", "json", "-m", model, "--archived", prompt],
+                capture_output=True, text=True, timeout=self.timeout, env=env, cwd=self.opencode_cwd,
+            )
+            if proc.returncode == 0:
+                break
+            if attempt < 3:
+                time.sleep(3 * attempt)
+        elapsed = time.perf_counter() - t0
+        if proc is None or proc.returncode != 0:
+            raise RuntimeError(f"opencode run failed: {((proc.stderr or proc.stdout) if proc else '')[:300]}")
+        texts = []
+        usage = {}
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            part = obj.get("part") or {}
+            if obj.get("type") == "text" and isinstance(part.get("text"), str):
+                texts.append(part["text"])
+            elif obj.get("type") == "step_finish":
+                tokens = part.get("tokens") or {}
+                usage = {
+                    "prompt_tokens": int(tokens.get("input", 0)),
+                    "completion_tokens": int(tokens.get("output", 0)),
+                    "reasoning_tokens": int(tokens.get("reasoning", 0)),
+                }
+        return {"content": "\n".join(texts).strip(), "usage": usage, "latency_ms": round(elapsed * 1000, 1)}
 
     def chat(self, messages: List[Dict[str, str]], *, model: Optional[str] = None,
              max_tokens: Optional[int] = None) -> Dict[str, Any]:
+        model_name = model or self.model
+        if self.backend == "opencode":
+            prompt = "\n\n".join(
+                (("System instructions:\n" if m.get("role") == "system" else "") + str(m.get("content", "")))
+                for m in messages
+            )
+            return self._chat_opencode(prompt, model_name)
         payload = json.dumps({
-            "model": model or self.model,
+            "model": model_name,
             "messages": messages,
             "temperature": 0,
             "max_tokens": max_tokens or self.max_tokens,
@@ -94,6 +145,19 @@ class LLM:
             "usage": data.get("usage") or {},
             "latency_ms": round(elapsed * 1000, 1),
         }
+
+
+def _prepare_opencode_home(home: Path) -> None:
+    """Isolated HOME for opencode: no sisyphus plugin/MCP, so eval prompts are not
+    polluted by the user's real memories. Uses the free opencode model."""
+    (home / ".config" / "opencode").mkdir(parents=True, exist_ok=True)
+    (home / ".local" / "share" / "opencode").mkdir(parents=True, exist_ok=True)
+    auth = Path.home() / ".local/share/opencode/auth.json"
+    if auth.exists():
+        (home / ".local/share/opencode/auth.json").write_bytes(auth.read_bytes())
+    cfg = home / ".config" / "opencode" / "opencode.json"
+    if not cfg.exists():
+        cfg.write_text('{"$schema":"https://opencode.ai/config.json"}\n', encoding="utf-8")
 
 
 # ---------------------------------------------------------------- prompts
@@ -238,10 +302,15 @@ def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42, max_abs
 
 
 def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
-        out_path: Path, seed: int, resume: bool, max_abs: int = 30) -> Dict[str, Any]:
+        out_path: Path, seed: int, resume: bool, max_abs: int = 30, only_abs: bool = False) -> Dict[str, Any]:
     path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     cases = select_cases(data, limit, seed, max_abs)
+    if only_abs:
+        cases = [c for c in cases if "_abs" in str(c.get("question_id", ""))]
+    if limit and not only_abs:
+        # select_cases appends all abs; with --only-abs we drop fact */
+        pass
 
     rows: List[Dict[str, Any]] = []
     done_ids = set()
@@ -330,18 +399,27 @@ def main():
     ap.add_argument("--max-abs", type=int, default=30)
     ap.add_argument("--out", default="")
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--only-abs", action="store_true")
+    ap.add_argument("--backend", choices=["curl", "opencode"], default="curl")
+    ap.add_argument("--opencode-model", default="opencode/deepseek-v4.1-flash-free")
+    ap.add_argument("--opencode-home", default="/tmp/sisyphus-e2e-opencode-home")
     args = ap.parse_args()
 
-    api_key = os.environ.get("SISYPHUS_E2E_API_KEY") or _default_api_key()
-    base_url = os.environ.get("SISYPHUS_E2E_BASE_URL") or "https://api.deepseek.com/v1"
-    model = os.environ.get("SISYPHUS_E2E_MODEL") or "deepseek-flash"
-    judge_model = os.environ.get("SISYPHUS_E2E_JUDGE_MODEL") or model
-    if not api_key:
-        raise SystemExit("No API key: set SISYPHUS_E2E_API_KEY")
-    llm = LLM(api_key, base_url, model, judge_model)
+    if args.backend == "opencode":
+        _prepare_opencode_home(Path(args.opencode_home))
+        llm = LLM(model=args.opencode_model, backend="opencode", opencode_home=args.opencode_home)
+    else:
+        api_key = os.environ.get("SISYPHUS_E2E_API_KEY") or _default_api_key()
+        base_url = os.environ.get("SISYPHUS_E2E_BASE_URL") or "https://api.deepseek.com/v1"
+        model = os.environ.get("SISYPHUS_E2E_MODEL") or "deepseek-flash"
+        judge_model = os.environ.get("SISYPHUS_E2E_JUDGE_MODEL") or model
+        if not api_key:
+            raise SystemExit("No API key: set SISYPHUS_E2E_API_KEY")
+        llm = LLM(api_key, base_url, model, judge_model)
 
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
-    result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume, args.max_abs)
+    result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume,
+                 args.max_abs, args.only_abs)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 

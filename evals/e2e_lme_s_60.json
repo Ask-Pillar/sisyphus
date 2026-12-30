@@ -1,0 +1,2323 @@
+{
+  "summary": {
+    "cases": 65,
+    "fact_cases": 60,
+    "abstention_cases": 5,
+    "accuracy": 0.3692,
+    "fact_accuracy": 0.3167,
+    "abstention_accuracy": 1.0,
+    "by_type": {
+      "knowledge-update": {
+        "n": 6,
+        "acc": 0.1667
+      },
+      "multi-session": {
+        "n": 21,
+        "acc": 0.0
+      },
+      "single-session-assistant": {
+        "n": 7,
+        "acc": 1.0
+      },
+      "single-session-preference": {
+        "n": 3,
+        "acc": 0.6667
+      },
+      "single-session-user": {
+        "n": 9,
+        "acc": 0.6667
+      },
+      "temporal-reasoning": {
+        "n": 14,
+        "acc": 0.2143
+      }
+    },
+    "retrieval_hit_at_k": 0.9538,
+    "fact_retrieval_hit_at_k": 0.9667,
+    "abstention_retrieval_hit_at_k": 0.8,
+    "top_k": 5,
+    "no_retrieval": false,
+    "avg_context_chars": 6000.1,
+    "avg_answer_latency_ms": 1092.5,
+    "prompt_tokens_total": 93020,
+    "completion_tokens_total": 6492
+  },
+  "rows": [
+    {
+      "id": "e01b8e2f",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "Where did I go on a week-long trip with my family?",
+      "gold": "Hawaii",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "sharegpt_jyMHY1J_31",
+        "97338ddd_1",
+        "8be2c3f1",
+        "answer_5ca6cd28",
+        "d4cdb464"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1540,
+        "completion_tokens": 50,
+        "total_tokens": 1590,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 40,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1540
+      },
+      "answer_latency_ms": 946.2,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 568.9
+    },
+    {
+      "id": "d01c6aa8",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How old was I when I moved to the United States?",
+      "gold": "27",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_991d55e5_1",
+        "answer_991d55e5_2",
+        "2adf224b_2",
+        "64460e9d_1",
+        "fc9a62c0_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1380,
+        "completion_tokens": 55,
+        "total_tokens": 1435,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 45,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1380
+      },
+      "answer_latency_ms": 817.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 718.0
+    },
+    {
+      "id": "a2f3aa27",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How many followers do I have on Instagram now?",
+      "gold": 1300,
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_5126c02d_1",
+        "answer_5126c02d_2",
+        "b65f51fb_5",
+        "ultrachat_475462",
+        "2fa50779_2"
+      ],
+      "answer": "The memory says you had **1,250 followers** as of May 25, 2023, but your current follower count is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1362,
+        "completion_tokens": 98,
+        "total_tokens": 1460,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1362
+      },
+      "answer_latency_ms": 1113.5,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 617.3
+    },
+    {
+      "id": "d905b33f",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What percentage discount did I get on the book from my favorite author?",
+      "gold": "20%",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_85a77c48_1",
+        "2d364fb0",
+        "answer_85a77c48_2",
+        "8b69d1ae",
+        "8cfa91c3_2"
+      ],
+      "answer": "The information is not mentioned in the memory. The book was originally priced at $30, but the sale price or discount percentage is not provided.",
+      "answer_usage": {
+        "prompt_tokens": 1373,
+        "completion_tokens": 88,
+        "total_tokens": 1461,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 58,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1373
+      },
+      "answer_latency_ms": 1197.9,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 706.3
+    },
+    {
+      "id": "gpt4_d12ceb0e",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the average age of me, my parents, and my grandparents?",
+      "gold": "59.6",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_2504635e_2",
+        "73f4798f",
+        "answer_2504635e_1",
+        "2fe5510e_3",
+        "2f23dd1a"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts give your mom’s age (55) and dad’s age (58), but not your age or your grandparents’ ages, so the average age cannot be calculated.",
+      "answer_usage": {
+        "prompt_tokens": 1407,
+        "completion_tokens": 112,
+        "total_tokens": 1519,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 65,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1407
+      },
+      "answer_latency_ms": 1172.7,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 627.9
+    },
+    {
+      "id": "gpt4_7abb270c",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "What is the order of the six museums I visited from earliest to latest?",
+      "gold": "Science Museum, Museum of Contemporary Art, Metropolitan Museum of Art, Museum of History, Modern Art Museum, Natural History Museum",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_7093d898_1",
+        "answer_7093d898_6",
+        "5808284e",
+        "answer_7093d898_5",
+        "ultrachat_544684"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention visiting the Science Museum’s “Space Exploration” exhibition, not six museums.",
+      "answer_usage": {
+        "prompt_tokens": 1318,
+        "completion_tokens": 84,
+        "total_tokens": 1402,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 54,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1318
+      },
+      "answer_latency_ms": 835.9,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 690.4
+    },
+    {
+      "id": "gpt4_85da3956",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many weeks ago did I attend the 'Summer Nights' festival at Universal Studios Hollywood?",
+      "gold": "3 weeks ago",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_581ab834_1",
+        "ultrachat_373754",
+        "fcc7fe77_2",
+        "sharegpt_h1UXagU_1",
+        "sharegpt_ewad5Sr_0"
+      ],
+      "answer": "Three weeks ago.",
+      "answer_usage": {
+        "prompt_tokens": 1406,
+        "completion_tokens": 194,
+        "total_tokens": 1600,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 189,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1406
+      },
+      "answer_latency_ms": 2035.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 459.1
+    },
+    {
+      "id": "8cf4d046",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the average GPA of my undergraduate and graduate studies?",
+      "gold": "3.83",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e2278b24_2",
+        "sharegpt_WjpyexI_15",
+        "answer_e2278b24_1",
+        "747a3288_1",
+        "6c6c8df7"
+      ],
+      "answer": "The information is not mentioned in the memory. The memory only states that you completed a Master's in Data Science at UIUC and graduated with a First-Class distinction from the University of Mumbai; it does not provide GPA values.",
+      "answer_usage": {
+        "prompt_tokens": 1365,
+        "completion_tokens": 85,
+        "total_tokens": 1450,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1365
+      },
+      "answer_latency_ms": 1234.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 599.7
+    },
+    {
+      "id": "gpt4_0a05b494",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "Who did I meet first, the woman selling jam at the farmer's market or the tourist from Australia?",
+      "gold": "the woman selling jam at the farmer's market",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_a68db5db_2",
+        "answer_a68db5db_1",
+        "0abe3e51",
+        "18687689",
+        "56911dc5_6"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1510,
+        "completion_tokens": 61,
+        "total_tokens": 1571,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 51,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1510
+      },
+      "answer_latency_ms": 684.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 560.3
+    },
+    {
+      "id": "gpt4_e072b769",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many weeks ago did I start using the cashback app 'Ibotta'?",
+      "gold": "3 weeks ago",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_c19bd2bf_1",
+        "5558a42e_1",
+        "b9e32ff8_1",
+        "4f7b5dc9_1",
+        "sharegpt_1VhiETr_37"
+      ],
+      "answer": "You downloaded Ibotta on 2023/04/16, which is 20 days before 2023/05/06 — so about **3 weeks ago** (2 weeks and 6 days).",
+      "answer_usage": {
+        "prompt_tokens": 1544,
+        "completion_tokens": 222,
+        "total_tokens": 1766,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 178,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1544
+      },
+      "answer_latency_ms": 1978.0,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 546.4
+    },
+    {
+      "id": "3249768e",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "I'm looking back at our previous conversation about building a cocktail bar. You recommended five bottles to make the widest variety of gin-based cocktails. Can you remind me what the fifth bottle was?",
+      "gold": "Absinthe",
+      "context_chars": 6002,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_CaxTGYP_0",
+        "23450b93_3",
+        "71f2b8ba",
+        "172b47cb_2",
+        "0868982f_1"
+      ],
+      "answer": "The fifth bottle was **Absinthe**.",
+      "answer_usage": {
+        "prompt_tokens": 1577,
+        "completion_tokens": 27,
+        "total_tokens": 1604,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 18,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1577
+      },
+      "answer_latency_ms": 619.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 504.9
+    },
+    {
+      "id": "8979f9ec",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the total number of lunch meals I got from the chicken fajitas and lentil soup?",
+      "gold": "8 meals",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_35e36341_2",
+        "answer_35e36341_1",
+        "1064ed80_2",
+        "bcc9382a_2",
+        "91c71874_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts mention that the lentil soup lasted for 5 lunches, but they do not say how many lunch meals the chicken fajitas provided.",
+      "answer_usage": {
+        "prompt_tokens": 1525,
+        "completion_tokens": 148,
+        "total_tokens": 1673,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 108,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1525
+      },
+      "answer_latency_ms": 1327.4,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 766.2
+    },
+    {
+      "id": "51b23612",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "I was going through our previous conversation about political propaganda and humor, and I was wondering if you could remind me of that Soviet cartoon you mentioned that mocked Western culture?",
+      "gold": "Nu, pogodi!",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_ultrachat_427265",
+        "255c753b_1",
+        "17f444f3",
+        "74b0227e_2",
+        "8672f398_2"
+      ],
+      "answer": "You mentioned the Soviet cartoon **“Nu, pogodi!”**, which the previous conversation described as mocking Western culture and portraying the Soviet Union as superior.",
+      "answer_usage": {
+        "prompt_tokens": 1262,
+        "completion_tokens": 97,
+        "total_tokens": 1359,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 66,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1262
+      },
+      "answer_latency_ms": 976.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 587.0
+    },
+    {
+      "id": "f4f1d8a4",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "Who gave me a new stand mixer as a birthday gift?",
+      "gold": "my sister",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_f5b33470",
+        "3aac691d_2",
+        "eb682e52_2",
+        "9614d065_1",
+        "ecb24dd8_1"
+      ],
+      "answer": "Your sister gave you the new stand mixer as a birthday gift.",
+      "answer_usage": {
+        "prompt_tokens": 1459,
+        "completion_tokens": 28,
+        "total_tokens": 1487,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1459
+      },
+      "answer_latency_ms": 599.3,
+      "judge": "Yes",
+      "judge_label": true,
+      "judge_latency_ms": 480.8
+    },
+    {
+      "id": "352ab8bd",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "Can you remind me what was the average improvement in framerate when using the Hardware-Aware Modular Training (HAMT) agent in the 'To Adapt or Not to Adapt? Real-Time Adaptation for Semantic Segmentation' submission?",
+      "gold": "The average improvement in framerate was approximately 20% when using the Hardware-Aware Modular Training (HAMT) agent.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_NoDZzot_7",
+        "337cbfc8_2",
+        "6593cb8b_6",
+        "ultrachat_133145",
+        "3826dc55_5"
+      ],
+      "answer": "The average improvement in framerate was approximately **20%** when using the Hardware-Aware Modular Training (HAMT) agent.",
+      "answer_usage": {
+        "prompt_tokens": 1287,
+        "completion_tokens": 55,
+        "total_tokens": 1342,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 28,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1287
+      },
+      "answer_latency_ms": 760.5,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 916.4
+    },
+    {
+      "id": "3fe836c9",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How much more was the pre-approval amount than the final sale price of the house?",
+      "gold": "$25,000",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_1bb63ea5_1",
+        "answer_1bb63ea5_2",
+        "sharegpt_2xK3jjf_0",
+        "c81897cd_2",
+        "e41b78c7_3"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1573,
+        "completion_tokens": 49,
+        "total_tokens": 1622,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1573
+      },
+      "answer_latency_ms": 750.6,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 546.0
+    },
+    {
+      "id": "618f13b2",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How many times have I worn my new black Converse Chuck Taylor All Star sneakers?",
+      "gold": "six",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_caf5b52e_1",
+        "answer_caf5b52e_2",
+        "a20bc58f",
+        "86b56135_2",
+        "01a120b5"
+      ],
+      "answer": "You've worn them four times.",
+      "answer_usage": {
+        "prompt_tokens": 1545,
+        "completion_tokens": 39,
+        "total_tokens": 1584,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 31,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1545
+      },
+      "answer_latency_ms": 563.1,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 701.9
+    },
+    {
+      "id": "dcfa8644",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many days had passed since I bought my Adidas running shoes when I realized one of the shoelaces on my old Converse sneakers had broken?",
+      "gold": "14 days. 15 days (including the last day) is also acceptable.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_5e3eeb12_2",
+        "answer_5e3eeb12_1",
+        "b2243528_1",
+        "0d129c99",
+        "b906870f_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1439,
+        "completion_tokens": 66,
+        "total_tokens": 1505,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1439
+      },
+      "answer_latency_ms": 889.4,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 612.2
+    },
+    {
+      "id": "ceb54acb",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "In our previous chat, you suggested 'sexual compulsions' and a few other options for alternative terms for certain behaviors. Can you remind me what the other four options were?",
+      "gold": "I suggested 'sexual fixations', 'problematic sexual behaviors', 'sexual impulsivity', and 'compulsive sexuality'.",
+      "context_chars": 6002,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_cGdjmYo_0",
+        "511bdbe3_2",
+        "f6fd00cf",
+        "sharegpt_5XGtDkz_0",
+        "7aa2a9af_2"
+      ],
+      "answer": "The other four options were:\n\n1. Sexual fixations\n2. Problematic sexual behaviors\n3. Sexual impulsivity\n4. Compulsive sexuality",
+      "answer_usage": {
+        "prompt_tokens": 1473,
+        "completion_tokens": 72,
+        "total_tokens": 1545,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 41,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1473
+      },
+      "answer_latency_ms": 743.1,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 653.9
+    },
+    {
+      "id": "c4a1ceb8",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many different types of citrus fruits have I used in my cocktail recipes?",
+      "gold": 3,
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_56d02cab_4",
+        "answer_56d02cab_3",
+        "answer_56d02cab_1",
+        "answer_56d02cab_2",
+        "ba9f938b_2"
+      ],
+      "answer": "One type: **lime** (fresh lime juice). No other citrus fruits are mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1458,
+        "completion_tokens": 196,
+        "total_tokens": 1654,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 173,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1458
+      },
+      "answer_latency_ms": 1313.6,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 563.7
+    },
+    {
+      "id": "8ebdbe50",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "What certification did I complete last month?",
+      "gold": "Data Science",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_8ad8a34f",
+        "b53f447a_1",
+        "27d378b2_3",
+        "90a5e1f3_1",
+        "d4f7a065_2"
+      ],
+      "answer": "You completed a **Data Science certification** last month, but the specific certification name is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1308,
+        "completion_tokens": 206,
+        "total_tokens": 1514,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 182,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1308
+      },
+      "answer_latency_ms": 1139.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 709.1
+    },
+    {
+      "id": "gpt4_2655b836",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "What was the first issue I had with my new car after its first service?",
+      "gold": "GPS system not functioning correctly",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_4be1b6b4_3",
+        "answer_4be1b6b4_2",
+        "d8a1af6b_4",
+        "answer_4be1b6b4_1",
+        "9e05d9a0"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1359,
+        "completion_tokens": 116,
+        "total_tokens": 1475,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 106,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1359
+      },
+      "answer_latency_ms": 1269.6,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 597.6
+    },
+    {
+      "id": "01493427",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How many new postcards have I added to my collection since I started collecting again?",
+      "gold": "25",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_a7b44747_1",
+        "answer_a7b44747_2",
+        "077f7bcb_3",
+        "88e73f02",
+        "a4d6c239_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1377,
+        "completion_tokens": 49,
+        "total_tokens": 1426,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1377
+      },
+      "answer_latency_ms": 754.7,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 628.8
+    },
+    {
+      "id": "bb7c3b45",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How much did I save on the Jimmy Choo heels?",
+      "gold": "$300",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_de64539a_1",
+        "answer_de64539a_2",
+        "f3d43a12_3",
+        "a51dc9ca",
+        "64b7d9cc_2"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only say you got the Jimmy Choo heels for $200 at the outlet mall, not how much you saved.",
+      "answer_usage": {
+        "prompt_tokens": 1478,
+        "completion_tokens": 88,
+        "total_tokens": 1566,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 53,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1478
+      },
+      "answer_latency_ms": 1038.7,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 713.3
+    },
+    {
+      "id": "00ca467f",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many doctor's appointments did I go to in March?",
+      "gold": 2,
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_39900a0a_1",
+        "answer_39900a0a_3",
+        "ultrachat_145200",
+        "answer_39900a0a_2",
+        "4951c0b9_1"
+      ],
+      "answer": "You went to one doctor’s appointment in March: seeing Dr. Smith on March 3rd.",
+      "answer_usage": {
+        "prompt_tokens": 1403,
+        "completion_tokens": 86,
+        "total_tokens": 1489,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1403
+      },
+      "answer_latency_ms": 955.6,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 522.0
+    },
+    {
+      "id": "e6041065",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What percentage of packed shoes did I wear on my last trip?",
+      "gold": "40%",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_4eb6d671_1",
+        "answer_4eb6d671_2",
+        "bdcee74e_3",
+        "b73a4d04_1",
+        "49f2e396_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1531,
+        "completion_tokens": 34,
+        "total_tokens": 1565,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1531
+      },
+      "answer_latency_ms": 730.7,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 714.0
+    },
+    {
+      "id": "a4996e51",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many hours do I work in a typical week during peak campaign seasons?",
+      "gold": "50",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_feb5f98a_2",
+        "answer_feb5f98a_1",
+        "252715f8_3",
+        "sharegpt_KjF70Iy_0",
+        "c1dac02f"
+      ],
+      "answer": "The information is not mentioned in the memory. You only stated that during peak campaign seasons you increase your work hours by 10 hours weekly; your total typical weekly hours during peak seasons are not specified.",
+      "answer_usage": {
+        "prompt_tokens": 1273,
+        "completion_tokens": 195,
+        "total_tokens": 1468,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 154,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1273
+      },
+      "answer_latency_ms": 1711.1,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 728.9
+    },
+    {
+      "id": "4f54b7c9",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many antique items did I inherit or acquire from my family members?",
+      "gold": "5",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_50940cb7_2",
+        "answer_50940cb7_1",
+        "8a834aee_1",
+        "bcfd4ab7",
+        "663337ce_1"
+      ],
+      "answer": "You mentioned 2 family items: an antique tea set from your cousin Rachel and a vintage typewriter that belonged to your dad.",
+      "answer_usage": {
+        "prompt_tokens": 1475,
+        "completion_tokens": 117,
+        "total_tokens": 1592,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 90,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1475
+      },
+      "answer_latency_ms": 1406.0,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 721.3
+    },
+    {
+      "id": "08e075c7",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How long have I been using my Fitbit Charge 3?",
+      "gold": "9 months",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_cdbe2250_2",
+        "answer_cdbe2250_1",
+        "25b3e36c_1",
+        "b1d9d555_1",
+        "ae77c245"
+      ],
+      "answer": "You've been using your Fitbit Charge 3 for 9 months.",
+      "answer_usage": {
+        "prompt_tokens": 1397,
+        "completion_tokens": 81,
+        "total_tokens": 1478,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 65,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1397
+      },
+      "answer_latency_ms": 1134.8,
+      "judge": "Yes",
+      "judge_label": true,
+      "judge_latency_ms": 578.3
+    },
+    {
+      "id": "gpt4_7bc6cf22",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many days ago did I read the March 15th issue of The New Yorker?",
+      "gold": "12 days ago. 13 days (including the last day) is also acceptable.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e22d6aef_1",
+        "09d021e7_1",
+        "ultrachat_215356",
+        "e6cc6157_1",
+        "sharegpt_HxPu4JE_83"
+      ],
+      "answer": "12 days ago.",
+      "answer_usage": {
+        "prompt_tokens": 1280,
+        "completion_tokens": 145,
+        "total_tokens": 1425,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 140,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1280
+      },
+      "answer_latency_ms": 835.5,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 648.4
+    },
+    {
+      "id": "gpt4_731e37d7",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How much total money did I spend on attending workshops in the last four months?",
+      "gold": "$720",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_826d51da_1",
+        "answer_826d51da_3",
+        "answer_826d51da_4",
+        "5365840b_2",
+        "sharegpt_Rwql31f_62"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1409,
+        "completion_tokens": 59,
+        "total_tokens": 1468,
+        "prompt_tokens_details": {
+          "cached_tokens": 1275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 49,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1275,
+        "prompt_cache_miss_tokens": 134
+      },
+      "answer_latency_ms": 1011.2,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 798.3
+    },
+    {
+      "id": "4adc0475",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the total number of goals and assists I have in the recreational indoor soccer league?",
+      "gold": "5",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_6efce493_2",
+        "answer_6efce493_1",
+        "bb27df5e_2",
+        "2880eb6c_3",
+        "0bde5dac"
+      ],
+      "answer": "The information is not mentioned in the memory. You mentioned having \"several goals\" in indoor soccer, but no total number of goals or assists is given.",
+      "answer_usage": {
+        "prompt_tokens": 1416,
+        "completion_tokens": 64,
+        "total_tokens": 1480,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 32,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1416
+      },
+      "answer_latency_ms": 1059.9,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 609.2
+    },
+    {
+      "id": "a11281a2",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What was the approximate increase in Instagram followers I experienced in two weeks?",
+      "gold": "100",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_c69ee1f9_2",
+        "answer_c69ee1f9_1",
+        "bb2180e9_3",
+        "ultrachat_55839",
+        "28209b6a_5"
+      ],
+      "answer": "The information is not mentioned in the memory. The memory only says you had around 350 followers after two weeks of posting regularly, not how many followers you had before or the increase.",
+      "answer_usage": {
+        "prompt_tokens": 1359,
+        "completion_tokens": 123,
+        "total_tokens": 1482,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 85,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1359
+      },
+      "answer_latency_ms": 1253.6,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 823.9
+    },
+    {
+      "id": "85fa3a3f",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the total cost of the new food bowl, measuring cup, dental chews, and flea and tick collar I got for Max?",
+      "gold": "$50",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_dcb18b9b_2",
+        "answer_dcb18b9b_1",
+        "93ff2f73",
+        "8f707521_1",
+        "0d66562c_1"
+      ],
+      "answer": "The total cannot be determined because the costs of the new food bowl and measuring cup are not mentioned in the memory. The dental chews are $10 and the flea and tick collar is $20, for a known subtotal of $30.",
+      "answer_usage": {
+        "prompt_tokens": 1530,
+        "completion_tokens": 145,
+        "total_tokens": 1675,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 95,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1530
+      },
+      "answer_latency_ms": 1205.4,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 731.5
+    },
+    {
+      "id": "58470ed2",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "I was going through our previous conversation about The Library of Babel, and I wanted to confirm - what did Borges say about the center and circumference of the Library?",
+      "gold": "According to Borges, 'The Library is a sphere whose exact center is any one of its hexagons and whose circumference is inaccessible.'",
+      "context_chars": 6002,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_U4oCSfU_7",
+        "2f2884ad_3",
+        "e45db473_2",
+        "ff49b5a5_3",
+        "sharegpt_oPOTyid_141"
+      ],
+      "answer": "Borges said: “The Library is a sphere whose exact center is any one of its hexagons and whose circumference is inaccessible.”",
+      "answer_usage": {
+        "prompt_tokens": 1333,
+        "completion_tokens": 92,
+        "total_tokens": 1425,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1333
+      },
+      "answer_latency_ms": 895.8,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 555.3
+    },
+    {
+      "id": "7024f17c",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many hours of jogging and yoga did I do last week?",
+      "gold": "0.5 hours",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_a21f3697_2",
+        "answer_a21f3697_1",
+        "answer_a21f3697_3",
+        "sharegpt_rshCiS5_1",
+        "d7281662_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1430,
+        "completion_tokens": 77,
+        "total_tokens": 1507,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 67,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1430
+      },
+      "answer_latency_ms": 843.7,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 552.5
+    },
+    {
+      "id": "gpt4_68e94287",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "Which event happened first, my participation in the #PlankChallenge or my post about vegan chili recipe?",
+      "gold": "You posted a recipe for vegan chili on Instagram using the hashtag #FoodieAdventures first.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_9793daa3_2",
+        "50f136f2_3",
+        "74bcc8f4_1",
+        "sharegpt_XzAEFL4_0",
+        "dadd6379_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts mention the vegan chili post was shared “yesterday” relative to 2023/03/10, but there is no mention of a #PlankChallenge, so I can’t determine which happened first.",
+      "answer_usage": {
+        "prompt_tokens": 1585,
+        "completion_tokens": 190,
+        "total_tokens": 1775,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 135,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1585
+      },
+      "answer_latency_ms": 1601.1,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1370.9
+    },
+    {
+      "id": "0db4c65d",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many days had passed since I finished reading 'The Seven Husbands of Evelyn Hugo' when I attended the book reading event at the local library, where the author of 'The Silent Patient' is discussing her latest thriller novel?",
+      "gold": "18 days. 19 days (including the last day) is also acceptable.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_b9e32ff8_2",
+        "answer_b9e32ff8_1",
+        "71dc2037_2",
+        "d36d11b9_2",
+        "953d5a4b_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1460,
+        "completion_tokens": 79,
+        "total_tokens": 1539,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 69,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1460
+      },
+      "answer_latency_ms": 949.8,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 582.9
+    },
+    {
+      "id": "2ce6a0f2",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many different art-related events did I attend in the past month?",
+      "gold": 4,
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_901a6763_4",
+        "a1714d2c_2",
+        "answer_901a6763_2",
+        "answer_901a6763_1",
+        "ultrachat_36844"
+      ],
+      "answer": "You attended **1** art-related event in the past month: the lecture **“The Evolution of Street Art”** at the Art Gallery on **March 3rd**.",
+      "answer_usage": {
+        "prompt_tokens": 1485,
+        "completion_tokens": 120,
+        "total_tokens": 1605,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 84,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1485
+      },
+      "answer_latency_ms": 1241.0,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 711.6
+    },
+    {
+      "id": "afdc33df",
+      "category": "single-session-preference",
+      "abstention": false,
+      "query": "My kitchen's becoming a bit of a mess again. Any tips for keeping it clean?",
+      "gold": "The user would prefer responses that acknowledge and build upon their existing efforts to organize their kitchen, such as utilizing their new utensil holder to keep countertops clutter-free. They would also appreciate tips that address their concern for maintaining their granite surface, particularly around the sink area. Preferred responses would provide practical and actionable steps to maintain cleanliness, leveraging the user's current tools and setup. They might not prefer generic or vague suggestions that do not take into account their specific kitchen setup or concerns.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_8549e5e0",
+        "22f9f163_3",
+        "d03b6a05_3",
+        "ad8d9f0f",
+        "afa0c2e7_2"
+      ],
+      "answer": "From the memory: to keep your kitchen tidy, organize utensils by purging duplicates, grouping similar items, assigning each group a home, using dividers, keeping frequently used items accessible, using vertical space, and labeling sections. Clean your utensil holder regularly to remove food residue and prevent bacteria growth. For the garbage disposal, clean it with baking soda and vinegar, ice and rock salt, or lemon and baking soda, run cold water while it’s running, and deodorize by grinding citrus pieces. The memory does not mention broader kitchen-cleaning tips beyond these.",
+      "answer_usage": {
+        "prompt_tokens": 1479,
+        "completion_tokens": 316,
+        "total_tokens": 1795,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 200,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1479
+      },
+      "answer_latency_ms": 2839.9,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 2618.6
+    },
+    {
+      "id": "311778f1",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "How many hours did I spend watching documentaries on Netflix last month?",
+      "gold": "10",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e40b054e",
+        "sharegpt_vXNQZ2I_0",
+        "5db56d24_2",
+        "8e6e058b_3",
+        "95cec590_1"
+      ],
+      "answer": "You mentioned spending **10 hours** last month watching documentaries on Netflix.",
+      "answer_usage": {
+        "prompt_tokens": 1384,
+        "completion_tokens": 72,
+        "total_tokens": 1456,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 57,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1384
+      },
+      "answer_latency_ms": 834.5,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 649.3
+    },
+    {
+      "id": "e4e14d04",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How long had I been a member of 'Book Lovers Unite' when I attended the meetup?",
+      "gold": "Two weeks",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_cf425855_2",
+        "answer_cf425855_1",
+        "ffc627f2",
+        "5944b36a_1",
+        "ultrachat_325291"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1459,
+        "completion_tokens": 49,
+        "total_tokens": 1508,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1459
+      },
+      "answer_latency_ms": 732.5,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 611.3
+    },
+    {
+      "id": "54026fce",
+      "category": "single-session-preference",
+      "abstention": false,
+      "query": "I've been thinking about ways to stay connected with my colleagues. Any suggestions?",
+      "gold": "The user would prefer responses that acknowledge their desire for social interaction and collaboration while working remotely, utilizing their previous experiences with company initiatives and team collaborations. They might prefer suggestions of virtual team-building activities, regular check-ins, or joining interest-based groups within the company. The user may not prefer generic suggestions that do not take into account their specific work situation or previous attempts at staying connected with colleagues.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_f7b22c66",
+        "ba4db050_1",
+        "ultrachat_166270",
+        "518d26d3_6",
+        "fab585c2_1"
+      ],
+      "answer": "From the memory, suggestions for staying connected with colleagues while working from home include:\n\n- **Virtual coffee breaks** for casual chats\n- **Online team activities** such as trivia or virtual escape rooms\n- **Collaborative projects** or working groups\n- **Social channels** for non-work conversations\n- **Recognition and celebrations** for milestones, birthdays, or work anniversaries\n- **Interest-based groups** like book clubs or fitness challenges\n\nThe memory also notes making virtual coffee breaks optional, discussing the idea with the team first, and framing it collaboratively.",
+      "answer_usage": {
+        "prompt_tokens": 1346,
+        "completion_tokens": 227,
+        "total_tokens": 1573,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 112,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 194
+      },
+      "answer_latency_ms": 1555.0,
+      "judge": "Yes",
+      "judge_label": true,
+      "judge_latency_ms": 1588.6
+    },
+    {
+      "id": "86b68151",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "Where did I buy my new bookshelf from?",
+      "gold": "IKEA",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_dc11c1eb",
+        "3d72c0c0",
+        "sharegpt_beV15ZO_0",
+        "d8454317_4",
+        "eed7b3ac_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1464,
+        "completion_tokens": 47,
+        "total_tokens": 1511,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 37,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1464
+      },
+      "answer_latency_ms": 760.7,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1052.0
+    },
+    {
+      "id": "77eafa52",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How much more did I have to pay for the trip after the initial quote?",
+      "gold": "$300",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_33c251f0_1",
+        "answer_33c251f0_2",
+        "ultrachat_309057",
+        "sharegpt_C9GjDsF_0",
+        "sharegpt_FlvsHKg_4"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1350,
+        "completion_tokens": 70,
+        "total_tokens": 1420,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 60,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1350
+      },
+      "answer_latency_ms": 863.9,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 648.0
+    },
+    {
+      "id": "51a45a95",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "Where did I redeem a $5 coupon on coffee creamer?",
+      "gold": "Target",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_d61669c7",
+        "98c198fb",
+        "217debf7",
+        "5c44d9fe_1",
+        "sharegpt_hChsWOp_128"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1395,
+        "completion_tokens": 156,
+        "total_tokens": 1551,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 146,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1395
+      },
+      "answer_latency_ms": 1601.2,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 746.4
+    },
+    {
+      "id": "c18a7dc8",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many years older am I than when I graduated from college?",
+      "gold": "7",
+      "context_chars": 6000,
+      "retrieval_hit": false,
+      "returned_ids": [
+        "5022812c",
+        "9d5a389d",
+        "ultrachat_353377",
+        "sharegpt_YPC6Oll_18",
+        "37141183"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1405,
+        "completion_tokens": 58,
+        "total_tokens": 1463,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 48,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1405
+      },
+      "answer_latency_ms": 1043.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 665.8
+    },
+    {
+      "id": "8752c811",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "I remember you provided a list of 100 prompt parameters that I can specify to influence your output. Can you remind me what was the 27th parameter on that list?",
+      "gold": "The 27th parameter was 'Sound effects (e.g., ambient, diegetic, non-diegetic, etc.)'.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_6pWK9yx_0",
+        "d0a41222_1",
+        "5c6a5b7c_1",
+        "06b5b860",
+        "sharegpt_Y6MteNX_0"
+      ],
+      "answer": "The 27th parameter was **Sound effects** (e.g., ambient, diegetic, non-diegetic, etc.).",
+      "answer_usage": {
+        "prompt_tokens": 1797,
+        "completion_tokens": 72,
+        "total_tokens": 1869,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 43,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1797
+      },
+      "answer_latency_ms": 479.6,
+      "judge": "Yes",
+      "judge_label": true,
+      "judge_latency_ms": 569.0
+    },
+    {
+      "id": "c4f10528",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "I'm planning to visit Bandung again and I was wondering if you could remind me of the name of that restaurant in Cihampelas Walk that serves a great Nasi Goreng?",
+      "gold": "Miss Bee Providore",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_ultrachat_234453",
+        "6cf1848e_2",
+        "51c89181_1",
+        "29116b50_1",
+        "689fec3d_1"
+      ],
+      "answer": "The restaurant is **Miss Bee Providore** — it serves **Miss Bee’s Nasi Goreng**.",
+      "answer_usage": {
+        "prompt_tokens": 1489,
+        "completion_tokens": 73,
+        "total_tokens": 1562,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 49,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1489
+      },
+      "answer_latency_ms": 887.1,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 517.6
+    },
+    {
+      "id": "1e043500",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "What is the name of the playlist I created on Spotify?",
+      "gold": "Summer Vibes",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_3e012175",
+        "01bd9def",
+        "7b1d1f43_1",
+        "ultrachat_266656",
+        "sharegpt_bph7DTk_7"
+      ],
+      "answer": "Your playlist is called **Summer Vibes**.",
+      "answer_usage": {
+        "prompt_tokens": 1426,
+        "completion_tokens": 38,
+        "total_tokens": 1464,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 28,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1426
+      },
+      "answer_latency_ms": 1228.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 607.6
+    },
+    {
+      "id": "6f9b354f",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "What color did I repaint my bedroom walls?",
+      "gold": "a lighter shade of gray",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_feb5200f",
+        "a79f1a04_1",
+        "sharegpt_VAELSB3_0",
+        "sharegpt_kRjBUsA_79",
+        "ultrachat_549317"
+      ],
+      "answer": "You repainted your bedroom walls a lighter shade of gray.",
+      "answer_usage": {
+        "prompt_tokens": 1455,
+        "completion_tokens": 41,
+        "total_tokens": 1496,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 28,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1455
+      },
+      "answer_latency_ms": 725.7,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 551.3
+    },
+    {
+      "id": "e61a7584",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How long have I had my cat, Luna?",
+      "gold": "9 months",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_f25c32f5_2",
+        "answer_f25c32f5_1",
+        "82159da4_1",
+        "sharegpt_o0MporM_0",
+        "51add7da_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts don't say how long you've had Luna—and they actually refer to Luna as a dog (e.g., dog toys, dog food, dog subscription boxes), not a cat.",
+      "answer_usage": {
+        "prompt_tokens": 1442,
+        "completion_tokens": 179,
+        "total_tokens": 1621,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 130,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1442
+      },
+      "answer_latency_ms": 1712.4,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 768.4
+    },
+    {
+      "id": "eac54add",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "What was the significant buisiness milestone I mentioned four weeks ago?",
+      "gold": "I signed a contract with my first client.",
+      "context_chars": 6000,
+      "retrieval_hit": false,
+      "returned_ids": [
+        "2ea6fda4_1",
+        "c3023a45_5",
+        "773aebbd_3",
+        "7966888b_2",
+        "7bb01253"
+      ],
+      "answer": "The information is not mentioned in the memory. The memory excerpts from around that time discuss bathroom fan troubleshooting and bathroom towels, with no mention of a business milestone.",
+      "answer_usage": {
+        "prompt_tokens": 1434,
+        "completion_tokens": 102,
+        "total_tokens": 1536,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 69,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1434
+      },
+      "answer_latency_ms": 1109.4,
+      "judge": "No",
+      "judge_label": false,
+      "judge_latency_ms": 688.9
+    },
+    {
+      "id": "6456829e",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many plants did I initially plant for tomatoes and cucumbers?",
+      "gold": "8",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_743f03a1_1",
+        "c44d1533_2",
+        "answer_743f03a1_2",
+        "ultrachat_490336",
+        "898cfd46_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1480,
+        "completion_tokens": 51,
+        "total_tokens": 1531,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 41,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1480
+      },
+      "answer_latency_ms": 754.5,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 671.6
+    },
+    {
+      "id": "b320f3f8",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "What type of action figure did I buy from a thrift store?",
+      "gold": "a blue Snaggletooth",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_5cc9b056",
+        "aae4411b_2",
+        "240d7361_1",
+        "sharegpt_4FCMpJR_0",
+        "ultrachat_562554"
+      ],
+      "answer": "You bought a rare blue Snaggletooth action figure from a thrift store.",
+      "answer_usage": {
+        "prompt_tokens": 1380,
+        "completion_tokens": 48,
+        "total_tokens": 1428,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 29,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1380
+      },
+      "answer_latency_ms": 607.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 815.3
+    },
+    {
+      "id": "b6025781",
+      "category": "single-session-preference",
+      "abstention": false,
+      "query": "I'm planning my meal prep next week, any suggestions for new recipes?",
+      "gold": "The user would prefer responses that suggest healthy meal prep recipes, especially those that incorporate quinoa and roasted vegetables, and offer variations in protein sources. They might appreciate suggestions that build upon their existing preferences, such as new twists on chicken Caesar salads or turkey and avocado wraps. The user may not prefer responses that suggest unhealthy or high-calorie meal prep options, or those that deviate significantly from their established healthy eating habits.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_8414cc57",
+        "f20c73f5_3",
+        "612c8368_2",
+        "2ef53f61_1",
+        "d6956a2e_1"
+      ],
+      "answer": "From the memory, a good new meal-prep recipe to try is **lentil bolognese served over quinoa with roasted vegetables**. The memory includes a simple lentil bolognese recipe using lentils, onion, garlic, mushrooms, carrot, celery, crushed tomatoes, basil, oregano, salt/pepper, and optional red wine.\n\nSuggested sides/add-ins from the memory include:\n- Roasted broccoli, Brussels sprouts, sweet potato wedges, carrots, or asparagus\n- Sautéed spinach, kale, or collard greens\n- Toasted pumpkin seeds, chopped herbs, nuts, or red pepper flakes\n- Parmesan, feta, mozzarella, or ricotta\n- Bell peppers, fresh herbs, artichoke hearts, or avocado\n\nThe memory also lists other protein options for quinoa and roasted vegetables, including grilled chicken, salmon, turkey breast, tofu, shrimp, chickpeas, steak, edamame, and tempeh.",
+      "answer_usage": {
+        "prompt_tokens": 1579,
+        "completion_tokens": 507,
+        "total_tokens": 2086,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 310,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1579
+      },
+      "answer_latency_ms": 3757.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 920.6
+    },
+    {
+      "id": "ed4ddc30",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How many dozen eggs do we currently have stocked up in our refrigerator?",
+      "gold": "20",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_babbaccb_1",
+        "answer_babbaccb_2",
+        "d2f4a309",
+        "499652a0_3",
+        "8b726b64_1"
+      ],
+      "answer": "30 dozen eggs.",
+      "answer_usage": {
+        "prompt_tokens": 1561,
+        "completion_tokens": 53,
+        "total_tokens": 1614,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 48,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1561
+      },
+      "answer_latency_ms": 851.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 762.0
+    },
+    {
+      "id": "08f4fc43",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many days had passed between the Sunday mass at St. Mary's Church and the Ash Wednesday service at the cathedral?",
+      "gold": "30 days. 31 days (including the last day) is also acceptable.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_6ea1541e_2",
+        "answer_6ea1541e_1",
+        "sharegpt_wXqtiUe_0",
+        "9216c4d3_4",
+        "f3bd00ec_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1297,
+        "completion_tokens": 66,
+        "total_tokens": 1363,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 56,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1297
+      },
+      "answer_latency_ms": 792.5,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 514.2
+    },
+    {
+      "id": "f0853d11",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How many days had passed between the 'Walk for Hunger' event and the 'Coastal Cleanup' event?",
+      "gold": "14 days. 8 days (including the last day) is also acceptable.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_932ea3bf_2",
+        "answer_932ea3bf_1",
+        "sharegpt_9upOSlE_27",
+        "bd8708e2_2",
+        "b16a8656_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1395,
+        "completion_tokens": 52,
+        "total_tokens": 1447,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 42,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 243
+      },
+      "answer_latency_ms": 1074.8,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 646.7
+    },
+    {
+      "id": "87f22b4a",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How much have I made from selling eggs this month?",
+      "gold": "$120",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "ultrachat_182225",
+        "answer_f56e6152_1",
+        "02b99ec3_1",
+        "answer_f56e6152_2",
+        "ultrachat_350147"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1497,
+        "completion_tokens": 56,
+        "total_tokens": 1553,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 46,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1497
+      },
+      "answer_latency_ms": 893.7,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 918.6
+    },
+    {
+      "id": "0ddfec37_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How many autographed football have I added to my collection in the first three months of collection?",
+      "gold": "The information provided is not enough. You mentioned collecting autographed baseball but not football.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_a22b654d_abs_2",
+        "answer_a22b654d_abs_1",
+        "6de70f46_1",
+        "e1b8999c_3",
+        "91074ce7"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1368,
+        "completion_tokens": 52,
+        "total_tokens": 1420,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 42,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 216
+      },
+      "answer_latency_ms": 1187.1,
+      "judge": "Yes",
+      "judge_label": true,
+      "judge_latency_ms": 708.9
+    },
+    {
+      "id": "19b5f2b3_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "How long was I in Korea for?",
+      "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_5ff494b9_abs",
+        "e44a5733_1",
+        "sharegpt_G9RAbBH_0",
+        "d0b0dabe",
+        "529af165_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1527,
+        "completion_tokens": 43,
+        "total_tokens": 1570,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 33,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 247
+      },
+      "answer_latency_ms": 502.9,
+      "judge": "Yes",
+      "judge_label": true,
+      "judge_latency_ms": 632.1
+    },
+    {
+      "id": "a96c20ee_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "At which university did I present a poster for my undergrad course research project?",
+      "gold": "The information provided is not enough. You did not mention presenting a poster for your undergrad course research project.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_ef84b994_abs_2",
+        "answer_ef84b994_abs_1",
+        "sharegpt_jM9e92F_0",
+        "47103d08",
+        "ultrachat_231397"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1198,
+        "completion_tokens": 62,
+        "total_tokens": 1260,
+        "prompt_tokens_details": {
+          "cached_tokens": 1024
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 52,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1024,
+        "prompt_cache_miss_tokens": 174
+      },
+      "answer_latency_ms": 995.2,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 701.7
+    },
+    {
+      "id": "982b5123_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "When did I book the Airbnb in Sacramento?",
+      "gold": "The information provided is not enough. You only mentioned booking Airbnb in San Francisco.",
+      "context_chars": 6000,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_ab603dd5_abs_1",
+        "4f3b0353_2",
+        "sharegpt_syHzISp_0",
+        "sharegpt_WYQSZ3n_0",
+        "b1793bba"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1425,
+        "completion_tokens": 77,
+        "total_tokens": 1502,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 67,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 145
+      },
+      "answer_latency_ms": 973.3,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 925.2
+    },
+    {
+      "id": "29f2956b_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "How much time do I dedicate to practicing violin every day?",
+      "gold": "You did not mention this information. You mentioned practing guitar everyday, but not violin.",
+      "context_chars": 6000,
+      "retrieval_hit": false,
+      "returned_ids": [
+        "ultrachat_70054",
+        "cc50c6a9",
+        "ultrachat_441324",
+        "ultrachat_13007",
+        "64b7d9cc_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 1297,
+        "completion_tokens": 33,
+        "total_tokens": 1330,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 23,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 1297
+      },
+      "answer_latency_ms": 653.2,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 595.0
+    }
+  ],
+  "dataset": "longmemeval_s"
+}
