@@ -28,6 +28,15 @@ logger = logging.getLogger(__name__)
 
 DECAY_HALF_LIFE_DAYS = 180.0
 
+# Tokens too common to prove relevance on their own (a single hit must not
+# return unrelated memories for an unknown query).
+_GENERIC_QUERY_TOKENS = {
+    "用户", "偏好", "方式", "时间", "系统", "问题", "流程", "公司", "内部", "路径",
+    "参数", "多少", "城市", "喜欢", "字体", "备份", "集群", "世界", "地址", "项目",
+    "需要", "使用", "可以", "没有", "文件", "昨天", "今天", "身份", "自我", "评价",
+    "品牌", "咖啡", "资料", "信息", "情况", "相关", "一些", "个文", "件夹", "文件的",
+}
+
 
 def _days_since(timestamp_iso: str, now: datetime) -> float:
     if not timestamp_iso:
@@ -754,14 +763,36 @@ class ContextRetriever:
 
     @staticmethod
     def _filter_relevant(results: List[Tuple[Memory, float]], query: str) -> List[Tuple[Memory, float]]:
-        from sisyphus.memory.tokenize import keywords
+        """Keep results with substantive lexical overlap.
+
+        A single generic CJK bigram (用户/偏好/文件/系统 ...) is not enough: it made
+        unknown queries like "用户的身份证号" match unrelated preference memories.
+        Accept when the full query appears verbatim, when at least one non-generic
+        token overlaps, or when the query's strongly-covered terms reach 40%.
+        """
+        from sisyphus.memory.tokenize import keywords, terms
+
+        q_terms = terms(query)
         q_words = keywords(query)
         if not q_words:
             return results
+        q_lower = query.strip().lower()
         filtered = []
         for m, s in results:
-            m_words = keywords(f"{m.title} {m.content} {' '.join(m.tags or [])}")
-            if q_words & m_words:
+            text = f"{m.title} {m.content} {' '.join(m.tags or [])}"
+            m_words = keywords(text)
+            overlap = q_words & m_words
+            if not overlap:
+                continue
+            if q_lower and q_lower in text.lower():
+                filtered.append((m, s))
+                continue
+            strong = overlap - _GENERIC_QUERY_TOKENS
+            if strong:
+                filtered.append((m, s))
+                continue
+            covered = sum(1 for t in q_terms if t in m_words)
+            if q_terms and covered / len(q_terms) >= 0.4:
                 filtered.append((m, s))
         return filtered
 
