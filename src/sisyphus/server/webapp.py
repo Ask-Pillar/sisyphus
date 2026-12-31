@@ -718,11 +718,24 @@ async function openMemory(id) {
   if (m.links && m.links.length) body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">链接</div>' + m.links.map(l => '<span class="badge">' + esc(l) + '</span>').join(" ");
   const sid = m.session_id || (m.evidence || []).map(e => String(e).split("|")[0]).find(s => s && s.length > 8 && !s.startsWith("mem_"));
   if (sid) body += '<div style="margin-top:12px"><button class="btn primary" id="btn-session">查看来源会话 ' + esc(sid) + '</button></div><div id="session-view"></div>';
+  else body += '<div style="margin-top:12px"><button class="btn" id="btn-arch-search">在归档中查找相关对话</button></div><div id="session-view"></div>';
   $("#drawer-body").innerHTML = body;
   $$("#drawer-body button[data-mem]").forEach(b => b.addEventListener("click", () => openMemory(b.dataset.mem)));
   if (sid) { const sb = $("#btn-session"); if (sb) sb.addEventListener("click", () => loadSessionInto(sid)); }
+  else { const ab = $("#btn-arch-search"); if (ab) ab.addEventListener("click", () => loadArchiveInto(m.title || m.id)); }
   $("#drawer").classList.remove("hidden");
   $("#drawer-backdrop").classList.remove("hidden");
+}
+async function loadArchiveInto(q) {
+  const el = $("#session-view");
+  if (!el) return;
+  el.innerHTML = '<div class="empty">搜索归档中…</div>';
+  try {
+    const data = await api("/api/archive?q=" + encodeURIComponent(q));
+    const results = data.results || [];
+    el.innerHTML = '<div style="font-size:12px;font-weight:600;margin:14px 0 6px">归档中的相关对话（' + results.length + '）</div>' +
+      (results.length ? results.map(r => '<div class="panel" style="margin:8px 0;padding:10px 12px"><div class="muted" style="font-size:11px;margin-bottom:6px">' + esc(r.date + " " + (r.header || "")) + '</div><div class="pre" style="max-height:240px">' + esc(r.content || "") + '</div></div>').join("") : '<div class="empty">归档中没有找到相关对话</div>');
+  } catch (e) { el.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
 }
 async function loadSessionInto(sid) {
   const el = $("#session-view");
