@@ -25,7 +25,7 @@ sisyphus/
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（537 passed）
+├── tests/                 ← pytest 回归测试（538 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -117,7 +117,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 537 passed
+python3 -m pytest -q          # 当前 538 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。

@@ -28,4 +28,4 @@ python3 evals/e2e_qa.py --dataset longmemeval_s --limit 60 --no-retrieval --out 
 `e2e_qa.py` 环境变量：`SISYPHUS_E2E_API_KEY` / `SISYPHUS_E2E_BASE_URL`（默认 `https://api.deepseek.com/v1`）/
 `SISYPHUS_E2E_MODEL`（默认 `deepseek-flash`）/ `SISYPHUS_E2E_JUDGE_MODEL`。
 LLM 调用通过系统 `curl` 发送（框架 Python 的 urllib 在本机 TLS 会失败）。
-`--resume` 可从已有 `--out` 文件续跑。
+`--resume` 可从已有 `--out` 文件续跑；`--only-failed-from <result.json>` 只重跑该结果中 `judge_label=false` 的题目（用于验证 prompt/检索改动）。

@@ -60,3 +60,15 @@ def test_select_cases_keeps_abs_separate():
     assert len(picked) == 7
     assert sum(1 for x in picked if "_abs" in x["question_id"]) == 2
     assert sum(1 for x in picked if "_abs" not in x["question_id"]) == 5
+
+
+def test_answer_prompt_encourages_combining_and_computation():
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "evals"))
+    from e2e_qa import build_answer_messages
+    msgs = build_answer_messages("What is the average age?", "a: 20\nb: 30", "2026-01-01")
+    system = msgs[0]["content"]
+    assert "Combine facts across excerpts" in system
+    assert "arithmetic" in system
+    assert "not mentioned in the memory" in system
+    assert "2026-01-01" in msgs[1]["content"]

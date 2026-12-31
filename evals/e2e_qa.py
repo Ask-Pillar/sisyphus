@@ -180,7 +180,12 @@ def build_answer_messages(question: str, context: str, question_date: str = "") 
     date_line = f"\nCurrent date: {question_date}" if question_date else ""
     system = (
         "You answer questions about a user using ONLY the provided memory excerpts. "
-        "If the excerpts do not contain enough information, say "
+        "The excerpts may be partial, and information may be spread across several excerpts. "
+        "Combine facts across excerpts and perform simple reasoning or arithmetic "
+        "(averages, totals, counts, ordering, comparisons) when the question asks for it; "
+        "the final answer does not need to appear verbatim. "
+        "When information changed over time, prefer the most recent excerpt unless the question asks about an earlier point. "
+        "If the excerpts truly contain no relevant information for the question, say "
         "\"The information is not mentioned in the memory.\" Do not guess or use outside knowledge. "
         "Answer concisely."
     )
@@ -326,12 +331,17 @@ def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42, max_abs
 
 def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
         out_path: Path, seed: int, resume: bool, max_abs: int = 30, only_abs: bool = False,
-        context_mode: str = "passage", context_chars: int = 6000) -> Dict[str, Any]:
+        context_mode: str = "passage", context_chars: int = 6000,
+        only_failed_from: str = "") -> Dict[str, Any]:
     path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     cases = select_cases(data, limit, seed, max_abs)
     if only_abs:
         cases = [c for c in cases if "_abs" in str(c.get("question_id", ""))]
+    if only_failed_from:
+        prev = json.loads(Path(only_failed_from).read_text(encoding="utf-8"))
+        failed = {row["id"] for row in prev.get("rows", []) if not row.get("judge_label")}
+        cases = [c for c in cases if c.get("question_id") in failed]
     if limit and not only_abs:
         # select_cases appends all abs; with --only-abs we drop fact */
         pass
@@ -429,6 +439,7 @@ def main():
     ap.add_argument("--opencode-home", default="/tmp/sisyphus-e2e-opencode-home")
     ap.add_argument("--context-mode", choices=["passage", "head"], default="passage")
     ap.add_argument("--context-chars", type=int, default=6000)
+    ap.add_argument("--only-failed-from", default="", help="rerun only ids with judge_label=false in this result JSON")
     args = ap.parse_args()
 
     if args.backend == "opencode":
@@ -445,7 +456,7 @@ def main():
 
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
     result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume,
-                 args.max_abs, args.only_abs, args.context_mode, args.context_chars)
+                 args.max_abs, args.only_abs, args.context_mode, args.context_chars, args.only_failed_from)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 
