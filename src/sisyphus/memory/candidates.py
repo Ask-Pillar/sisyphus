@@ -9,6 +9,7 @@ are promoted (``--apply``). Everything is auditable in ``~/.omo/candidates``.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -24,10 +25,13 @@ from sisyphus.memory.store import MemoryStore
 
 EXTRACT_SYSTEM = """You extract durable long-term memories from conversation turns for a personal coding assistant.
 Rules:
-- Only extract verified, durable facts: lessons learned, decisions, project context, user preferences, reusable patterns.
-- Ignore transient state (PIDs, ports, "currently running"/progress), questions, guesses, or anything uncertain.
-- Every memory must include a short verbatim quote (<=200 chars) copied from the turn as evidence.
+- Only extract facts that will still be true next month: verified lessons learned, decisions with reasons, stable project/environment constraints, user preferences, reusable patterns.
+- NEVER extract progress reports or session state: completed commits/fixes, tests passed, "memory updated/cleaned", "installed/mounted/verified today", counts of tests/memories, current machine/session state, TODOs or plans. Those are transient and must be omitted.
+- Ignore questions, guesses, and anything uncertain or speculative.
+- Prefer lessons/decisions/patterns/preferences over project_context; for project_context only extract stable configuration or constraints (paths, required versions, integration shape).
+- Every memory must include a short VERBATIM contiguous quote (<=200 chars) copied from the turn as evidence. No ellipsis ("..."), no paraphrase, no stitching.
 - Title in the same language as the turn; content self-contained with cause and effect.
+- Return at most 3 memories per batch.
 Return JSON only: {"memories": [{"turn": 1, "type": "lesson|decision|pattern|project_context|user_preference", "title": "...", "content": "...", "tags": ["..."], "quote": "..."}]}
 Return {"memories": []} if nothing is worth remembering."""
 
@@ -35,7 +39,12 @@ _TRANSIENT_RE = re.compile(
     r"\bPID\s*[:=]?\s*\d+|\bpid\s*[:=]?\s*\d+|正在跑|正在运行|后台任务进度|进行中|正在进行|重跑中|临时端口",
     re.I,
 )
-_UNCERTAIN_RE = re.compile(r"不确定|猜测|或许|也许|似乎|大概是")
+_UNCERTAIN_RE = re.compile(r"不确定|或许|也许|似乎|大概是")
+_PROGRESS_RE = re.compile(
+    r"完成\s*\d*\s*个|已修复|已更新|已清理|验证通过|实测通过|测试通过|已生效|已接入|已挂载|已安装|已备份|"
+    r"当前会话|本次|今天|刚刚|目前|当前机器|无需重新安装|现可|仍是|pytest\s*\d+\s*passed|\d+\s*passed|"
+    r"提交并验证|更新与清理|先不改|等这轮|这轮结束|待办|TODO|计划中|打算|improvements? needed|needed for the"
+)
 _QUESTION_RE = re.compile(r"[?？]\s*$")
 
 MEMORY_TYPES = {"lesson", "decision", "pattern", "project_context", "user_preference"}
@@ -172,6 +181,8 @@ def validate_candidate(item: Dict[str, Any], turn: Dict[str, str]) -> Tuple[bool
         problems.append("transient-state")
     if _UNCERTAIN_RE.search(title + " " + content):
         problems.append("uncertain")
+    if _PROGRESS_RE.search(title + " " + content):
+        problems.append("progress-report")
     if _QUESTION_RE.search(title):
         problems.append("question")
     if len(quote) < 8:
@@ -180,6 +191,12 @@ def validate_candidate(item: Dict[str, Any], turn: Dict[str, str]) -> Tuple[bool
         problems.append("quote-not-in-turn")
     confidence = 0.0 if problems else 0.8
     return (not problems), problems, confidence
+
+
+def turn_key(turn: Dict[str, str]) -> str:
+    """Stable key for incremental extraction dedupe."""
+    raw = f"{turn.get('session_id', '')}|{turn.get('when', '')}|{turn.get('user', '')[:200]}|{turn.get('assistant', '')[:200]}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
 def _new_candidate_id() -> str:
@@ -194,11 +211,13 @@ def propose_candidates(
     model: str = "",
     batch_size: int = 4,
     sleep_between: float = 0.0,
+    turn_keys: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Run extraction over turns and append verified candidates to the candidate store."""
     existing = load_candidates(directory)
     by_key = {(c.get("type"), c.get("title")) for c in existing}
     added = rejected = duplicated = 0
+    processed_keys: List[str] = []
     for start in range(0, len(turns), max(1, batch_size)):
         batch = turns[start:start + max(1, batch_size)]
         try:
@@ -206,6 +225,8 @@ def propose_candidates(
         except Exception as exc:
             print(f"[extract] LLM call failed for batch {start // batch_size + 1}: {exc}", file=sys.stderr)
             continue
+        if turn_keys:
+            processed_keys.extend(turn_keys[start:start + len(batch)])
         for item in parse_extraction(raw):
             try:
                 index = int(item.get("turn", 1)) - 1
@@ -246,7 +267,8 @@ def propose_candidates(
         if sleep_between:
             time.sleep(sleep_between)
     save_candidates(existing, directory)
-    return {"turns": len(turns), "candidates_added": added, "rejected": rejected, "duplicates": duplicated}
+    return {"turns": len(turns), "candidates_added": added, "rejected": rejected,
+            "duplicates": duplicated, "processed_keys": processed_keys}
 
 
 # ---------------------------------------------------------------- promotion
@@ -405,6 +427,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ex.add_argument("--since", default=None, help="only turns on/after YYYY-MM-DD")
     ex.add_argument("--batch-size", type=int, default=4)
     ex.add_argument("--sleep", type=float, default=0.0)
+    ex.add_argument("--incremental", action="store_true", help="skip turns already processed (state file)")
+    ex.add_argument("--state-file", default=None)
     ex.add_argument("--apply", action="store_true", help="promote verified candidates to the memory store")
     ex.add_argument("--sessions-dir", default=None)
     ex.add_argument("--model", default=None)
@@ -424,8 +448,27 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.model:
             client.model = args.model
         turns = select_recent_turns(iter_archive_turns(args.sessions_dir), args.limit, args.since)
+        state_path = Path(args.state_file) if args.state_file else directory / "extract-state.json"
+        processed: set = set()
+        if args.incremental and state_path.exists():
+            try:
+                processed = set(json.loads(state_path.read_text(encoding="utf-8")).get("keys", []))
+            except Exception:
+                processed = set()
+        if args.incremental:
+            turns = [t for t in turns if turn_key(t) not in processed]
+        keys = [turn_key(t) for t in turns]
         result = propose_candidates(turns, client.chat, directory=directory, model=client.model,
-                                    batch_size=args.batch_size, sleep_between=args.sleep)
+                                    batch_size=args.batch_size, sleep_between=args.sleep,
+                                    turn_keys=keys if args.incremental else None)
+        if args.incremental:
+            new_keys = result.get("processed_keys", [])
+            merged = sorted(processed | set(new_keys))
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(json.dumps({"keys": merged[-20000:]}, ensure_ascii=False), encoding="utf-8")
+            result["newly_processed"] = len(new_keys)
+            result["skipped_processed"] = len(processed)
+        result.pop("processed_keys", None)
         print(json.dumps(result, ensure_ascii=False))
         if args.apply:
             from sisyphus.memory.store import MemoryStore

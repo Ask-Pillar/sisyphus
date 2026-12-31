@@ -62,6 +62,8 @@ MemoryStore ~/.omo/memory/  ◀── promote_pending（仅通过验证且无冲
 python3 -m sisyphus.memory.session_log backfill-opencode
 # 抽取（默认只生成 pending 候选，不写精选库）
 python3 -m sisyphus.memory.candidates extract --limit 20 --since 2026-12-29
+# 增量：只处理没抽过的轮次（状态在 ~/.omo/candidates/extract-state.json）
+python3 -m sisyphus.memory.candidates extract --incremental --limit 200
 # 人工查看 / 处理
 python3 -m sisyphus.memory.candidates list --status pending
 python3 -m sisyphus.memory.candidates set-status <id> rejected

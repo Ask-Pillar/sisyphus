@@ -129,3 +129,23 @@ def test_supersede_with_candidate_replaces_conflicting_memory(tmp_path):
     assert store.get(old.id).status == "superseded"
     new = store.get(result["memory_id"])
     assert new.supersedes == old.id and new.status == "active"
+
+
+def test_gate_rejects_progress_reports_and_allows_negated_guessing():
+    item = json.loads(_fake_chat([]))["memories"][0]
+    progress = dict(item, title="完成 9 个修复提交并验证通过", content="修复了 9 个提交，pytest 461 passed")
+    ok, problems, _ = validate_candidate(progress, TURN)
+    assert not ok and "progress-report" in problems
+
+    lesson = dict(item, title="先验证再下结论", content="应直接查源码验证，而不是靠猜测")
+    ok, problems, _ = validate_candidate(lesson, TURN)
+    assert "uncertain" not in problems
+
+
+def test_turn_key_and_incremental_processed_keys(tmp_path):
+    from sisyphus.memory.candidates import turn_key
+    key = turn_key(TURN)
+    assert key == turn_key(dict(TURN))
+    assert key != turn_key(dict(TURN, user="另一个问题"))
+    out = propose_candidates([TURN], _fake_chat, directory=tmp_path / "c", model="test", turn_keys=[key])
+    assert out["processed_keys"] == [key]
