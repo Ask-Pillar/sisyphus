@@ -13,6 +13,7 @@ _VERSION_RE = re.compile(r"[a-z]*\d+(?:\.\d+)+")
 _EN_TOKEN_RE = re.compile(r"[a-z0-9]+")
 _HYPHEN_RUN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)+")
 _CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
+_ORDINAL_RE = re.compile(r"^(\d+)(?:st|nd|rd|th)$")
 _STOPWORD_PHRASES = [
     "的", "了", "是", "在", "和", "就", "都", "而", "及", "我们", "你们", "他们",
     "这个", "那个", "一下", "一个", "没有", "可以", "什么", "怎么", "就是",
@@ -62,6 +63,9 @@ def _raw_tokens(text: str) -> List[str]:
     for t in _EN_TOKEN_RE.findall(rest):
         if len(t) >= 2:
             tokens.append(t)
+            ordinal = _ORDINAL_RE.match(t)
+            if ordinal:
+                tokens.append(ordinal.group(1))
 
     for run in _CJK_RUN_RE.findall(rest):
         if len(run) == 1:

@@ -212,3 +212,16 @@ class TestPassageSelection:
         m = Memory(id="m1", types=["note"], title="Session", content=content, importance=5)
         out = _format_context([(m, 1.0)], max_chars=4000, query="Hawaii trip")
         assert "Hawaii" in out
+
+
+class TestMultiWindowPassage:
+    def test_select_passage_picks_multiple_disjoint_windows(self):
+        from sisyphus.memory.context import _select_passage
+        content = "\n".join(
+            [f"filler line {i} lorem ipsum" for i in range(20)]
+            + ["First answer: the user went to Hawaii.", "filler middle " * 20,
+               "Second answer: the user bought a Camera."]
+        )
+        out = _select_passage(content, "Hawaii Camera", 500)
+        assert "Hawaii" in out and "Camera" in out
+        assert len(out) <= 500

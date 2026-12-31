@@ -153,3 +153,9 @@ class TestMetadataAndPhraseMatching:
         results = r.retrieve("opencode-bridge", top_k=2, require_match=True)
         assert results
         assert results[0][0].title == "DSH DeepSeek Harness 打包"
+
+
+def test_ordinal_tokens_emit_digits():
+    from sisyphus.memory.tokenize import keywords
+    toks = keywords("what was the 27th parameter")
+    assert "27" in toks

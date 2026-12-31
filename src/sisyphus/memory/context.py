@@ -51,14 +51,15 @@ def _split_segments(content: str, max_segment: int = 400) -> List[str]:
     return segments
 
 
-def _select_passage(content: str, query: str, limit: int, max_segment: int = 400) -> str:
-    """Return the query-relevant window of a long memory.
+def _select_passage(content: str, query: str, limit: int, max_segment: int = 400,
+                    max_windows: int = 2) -> str:
+    """Return the query-relevant window(s) of a long memory.
 
     Long session-like memories may hold the answer far past the head; truncating
     from the start drops it (LongMemEval e2e: 34/41 wrong answers were "not
-    mentioned" because of this). Pick segments with the best keyword overlap and
-    expand to neighbours within the character budget. Falls back to
-    _elide_middle when there is no overlap or no query.
+    mentioned" because of this). Pick up to ``max_windows`` disjoint windows
+    seeded by the best keyword-overlap segments and expand neighbours within
+    the character budget. Falls back to _elide_middle when there is no overlap.
     """
     if not content:
         return ""
@@ -77,35 +78,48 @@ def _select_passage(content: str, query: str, limit: int, max_segment: int = 400
     scores = [len(q_tokens & keywords(seg)) for seg in segments]
     if max(scores) <= 0:
         return _elide_middle(content, limit)
-    best = max(range(len(scores)), key=lambda index: (scores[index], -index))
-    selected = segments[best]
-    if len(selected) > limit:
-        return selected[:limit]
-    left = best - 1
-    right = best + 1
-    while True:
-        expanded = False
-        if left >= 0:
-            candidate = segments[left] + "\n" + selected
-            if len(candidate) <= limit:
-                selected = candidate
-                left -= 1
-                expanded = True
-        if right < len(segments):
-            candidate = selected + "\n" + segments[right]
-            if len(candidate) <= limit:
-                selected = candidate
-                right += 1
-                expanded = True
-        if not expanded:
+
+    separator = "\n…\n"
+    windows: List[tuple] = []  # (start, end, text)
+    used = 0
+    # Fair budget per window so the first window cannot starve the second.
+    per_window = max(200, limit // max(1, max_windows))
+    for seed in sorted(range(len(scores)), key=lambda index: (-scores[index], index)):
+        if scores[seed] <= 0 or len(windows) >= max_windows:
             break
-    omitted_before = left >= 0
-    omitted_after = right < len(segments)
-    if omitted_before and len(selected) + 8 <= limit:
-        selected = "…[前略]…\n" + selected
-    if omitted_after and len(selected) + 8 <= limit:
-        selected = selected + "\n…[后略]…"
-    return selected
+        if any(start <= seed <= end for start, end, _ in windows):
+            continue
+        extra = len(separator) if windows else 0
+        remaining = min(per_window, limit - used - extra)
+        if remaining <= 0:
+            break
+        window = segments[seed]
+        if len(window) > remaining:
+            continue
+        left, right = seed - 1, seed + 1
+        while True:
+            expanded = False
+            if left >= 0 and not any(start <= left <= end for start, end, _ in windows):
+                candidate = segments[left] + "\n" + window
+                if len(candidate) <= remaining:
+                    window = candidate
+                    left -= 1
+                    expanded = True
+            if right < len(segments):
+                candidate = window + "\n" + segments[right]
+                if len(candidate) <= remaining:
+                    window = candidate
+                    right += 1
+                    expanded = True
+            if not expanded:
+                break
+        windows.append((left + 1, right - 1, window))
+        used += len(window) + extra
+
+    if not windows:
+        return _elide_middle(content, limit)
+    windows.sort(key=lambda item: item[0])
+    return separator.join(text for _, _, text in windows)
 
 
 def _elide_middle(text: str, limit: int) -> str:
