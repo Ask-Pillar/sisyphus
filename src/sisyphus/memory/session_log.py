@@ -374,6 +374,7 @@ def backfill_opencode_db(
     include_children: bool = False,
     max_sessions: Optional[int] = None,
     directory_prefix: Optional[str] = None,
+    include_temp: bool = False,
 ) -> Dict[str, Any]:
     """Backfill historical OpenCode sessions (opencode.db) into the raw archive.
 
@@ -397,6 +398,10 @@ def backfill_opencode_db(
         if directory_prefix:
             conditions.append("s.directory LIKE ?")
             params.append(directory_prefix + "%")
+        if not include_temp:
+            conditions.append("s.directory NOT LIKE '%/T/opencode/%'")
+            conditions.append("s.directory NOT LIKE '/private/tmp/%'")
+            conditions.append("s.directory NOT LIKE '/tmp/%'")
         where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
         sessions = conn.execute(
             f"SELECT s.id, s.title, s.parent_id FROM session_v2 s {where} ORDER BY s.time_created",
@@ -603,6 +608,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--sessions-dir", default=None)
     parser.add_argument("--db", default=None)
     parser.add_argument("--include-children", action="store_true")
+    parser.add_argument("--include-temp", action="store_true", help="also import sessions from temp test dirs")
     parser.add_argument("--max-sessions", type=int, default=None)
     parser.add_argument("--directory", default=None, help="only sessions under this directory prefix")
     parser.add_argument("--prune-session", action="append", default=[], help="session id to prune (repeatable)")
@@ -615,7 +621,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                                       sessions_dir=sdir,
                                       include_children=args.include_children,
                                       max_sessions=args.max_sessions,
-                                      directory_prefix=args.directory)
+                                      directory_prefix=args.directory,
+                                      include_temp=args.include_temp)
         sys.stdout.write(json.dumps(totals, ensure_ascii=False) + "\n")
         return 0
     if args.command == "backfill-dsh":

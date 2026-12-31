@@ -25,7 +25,7 @@ sisyphus/
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（533 passed）
+├── tests/                 ← pytest 回归测试（534 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -100,7 +100,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ## 自动学习 / 候选层
 
-- `python3 -m sisyphus.memory.session_log backfill-opencode` 把 opencode.db 的历史会话回填到 `~/.omo/sessions`（幂等，2026-12-31 已回填 44 个 root 会话 / 2021 轮）。
+- `python3 -m sisyphus.memory.session_log backfill-opencode` 把 opencode.db 的历史会话回填到 `~/.omo/sessions`（幂等，2026-12-31 已回填 44 个 root 会话 / 2021 轮）；默认跳过临时测试目录（`--include-temp` 可包含）。
 - `python3 -m sisyphus.memory.session_log backfill-dsh` 把 DSH 桌面会话（`~/.dsh/sessions/*/*/session.v4.jsonl.zstd`，Python 3.14 `compression.zstd` 解码）回填到同一归档；2026-12-31 已回填 9 个会话 / 100 轮，只保留 user/assistant 可见文本。
 - `python3 -m sisyphus.memory.candidates extract --limit N [--since DATE] [--incremental]` 用离线 LLM 从归档轮次抽取候选到 `~/.omo/candidates/candidates.jsonl`；默认只生成 `pending`，加 `--apply` 才会把通过验证门的候选写入 MemoryStore；`--incremental` 按 `extract-state.json` 跳过已处理轮次。
 - `python3 -m sisyphus.memory.auto_learn [--limit N] [--sleep 2] [--apply]`：一次性流水线（回填 OpenCode+DSH 新会话 → 增量抽取 → 可选晋升）。
@@ -115,7 +115,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 533 passed
+python3 -m pytest -q          # 当前 534 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。

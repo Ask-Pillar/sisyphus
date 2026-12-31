@@ -286,7 +286,7 @@ class TestBackfillOpenCode:
             );
             """
         )
-        conn.execute("INSERT INTO session_v2 VALUES ('s1','p','slug','/tmp','Old session','2',1000,2000,NULL)")
+        conn.execute("INSERT INTO session_v2 VALUES ('s1','p','slug','/Users/landon/proj','Old session','2',1000,2000,NULL)")
         conn.execute("INSERT INTO session_message VALUES ('u1','s1','user',1,1000,1000,?)",
                      (json.dumps({"time": {"created": 1000}, "text": "历史问题"}),))
         conn.execute("INSERT INTO session_message VALUES ('a1','s1','assistant',2,1500,1500,?)",
@@ -392,3 +392,28 @@ class TestBackfillDSH:
         assert "DSH 问题" in content and "DSH 回答" in content and "hidden" not in content
         again = backfill_dsh_sessions(sessions_dir=tmp_path / "archive", dsh_root=tmp_path / "sessions")
         assert again["archived_turns"] == 0
+
+
+class TestTempExclusion:
+    def test_temp_dirs_excluded_by_default(self, tmp_path):
+        import sqlite3
+        from sisyphus.memory.session_log import backfill_opencode_db
+        db = tmp_path / "opencode.db"
+        conn = sqlite3.connect(db)
+        conn.executescript("""
+            CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT, slug TEXT, directory TEXT, title TEXT, version TEXT, time_created INTEGER, time_updated INTEGER, parent_id TEXT);
+            CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);
+            CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+        """)
+        conn.execute("INSERT INTO session_v2 VALUES ('tmp','p','s','/private/tmp/oc-eval','tmp','2',1000,2000,NULL)")
+        conn.execute("INSERT INTO session_message VALUES ('u1','tmp','user',1,1000,1000,?)",
+                     (json.dumps({"time": {"created": 1000}, "text": "临时问题"}),))
+        conn.execute("INSERT INTO session_message VALUES ('a1','tmp','assistant',2,1500,1500,?)",
+                     (json.dumps({"time": {"created": 1500}, "finish": "stop"}),))
+        conn.execute("INSERT INTO session_part VALUES ('a1','tmp',0,'text',NULL,1500,1500,?)",
+                     (json.dumps({"type": "text", "text": "临时回答"}),))
+        conn.commit(); conn.close()
+        out = backfill_opencode_db(db_path=db, sessions_dir=tmp_path / "s1")
+        assert out["sessions"] == 0 and out["archived_turns"] == 0
+        out2 = backfill_opencode_db(db_path=db, sessions_dir=tmp_path / "s2", include_temp=True)
+        assert out2["sessions"] == 1 and out2["archived_turns"] == 1
