@@ -16,6 +16,7 @@ import json
 import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
@@ -54,6 +55,36 @@ def _archive_stats(sessions_dir: Path) -> Dict[str, Any]:
     return {"turns": turns, "days": days}
 
 
+def _daily_archive(sessions_dir: Path, days: int = 14) -> List[Dict[str, Any]]:
+    today = date.today()
+    out = []
+    for offset in range(days - 1, -1, -1):
+        day = today - timedelta(days=offset)
+        path = sessions_dir / f"{day.strftime('%Y-%m-%d')}.md"
+        turns = 0
+        if path.exists():
+            turns = sum(1 for line in path.read_text(encoding="utf-8", errors="ignore").splitlines() if line.startswith("## "))
+        out.append({"date": day.strftime("%m-%d"), "count": turns})
+    return out
+
+
+def _daily_memories(memories: List[Any], days: int = 14) -> List[Dict[str, Any]]:
+    today = date.today()
+    counts: Dict[str, int] = {}
+    for memory in memories:
+        created = getattr(memory, "created_at", "") or ""
+        try:
+            day = datetime.fromisoformat(created.replace("Z", "+00:00")).date()
+        except Exception:
+            continue
+        counts[day.strftime("%Y-%m-%d")] = counts.get(day.strftime("%Y-%m-%d"), 0) + 1
+    out = []
+    for offset in range(days - 1, -1, -1):
+        day = today - timedelta(days=offset)
+        out.append({"date": day.strftime("%m-%d"), "count": counts.get(day.strftime("%Y-%m-%d"), 0)})
+    return out
+
+
 def _load_evals(repo_root: Path) -> List[Dict[str, Any]]:
     evals_dir = repo_root / "evals"
     results = []
@@ -85,13 +116,30 @@ class State:
     def overview(self) -> Dict[str, Any]:
         raw = self.store.list()
         refined = self.refined.list_refined()
-        active = sum(1 for m in raw + refined if m.status == "active")
+        all_memories = raw + refined
+        active = sum(1 for m in all_memories if m.status == "active")
+        by_type: Dict[str, int] = {}
+        for m in all_memories:
+            for t in (m.types or []):
+                by_type[t] = by_type.get(t, 0) + 1
         candidates = load_candidates(self.candidates_dir)
         by_status: Dict[str, int] = {}
         for cand in candidates:
-            by_status[cand.get("status", "pending")] = by_status.get(cand.get("status", "pending"), 0) + 1
+            status = cand.get("status", "pending")
+            by_status[status] = by_status.get(status, 0) + 1
+        recent = sorted(all_memories, key=lambda m: m.updated_at or m.created_at or "", reverse=True)[:8]
+        recent_short = [
+            {"id": m.id, "title": m.title, "types": m.types, "importance": m.importance,
+             "updated_at": m.updated_at, "status": m.status,
+             "preview": (m.content or "").replace("\n", " ")[:140]}
+            for m in recent
+        ]
         return {
-            "memories": {"total": len(raw) + len(refined), "raw": len(raw), "refined": len(refined), "active": active},
+            "memories": {"total": len(all_memories), "raw": len(raw), "refined": len(refined), "active": active},
+            "by_type": by_type,
+            "daily_archive": _daily_archive(self.sessions_dir),
+            "daily_memories": _daily_memories(all_memories),
+            "recent_memories": recent_short,
             "archive": _archive_stats(self.sessions_dir),
             "candidates": {"total": len(candidates), "by_status": by_status},
             "snapshots": _snapshot_count(self.memory_dir),
@@ -130,7 +178,7 @@ class State:
             "valid_from": m.valid_from, "valid_to": m.valid_to,
             "supersedes": m.supersedes, "superseded_by": m.superseded_by,
             "confidence": m.confidence, "last_verified_at": m.last_verified_at,
-            "ttl_days": m.ttl_days,
+            "ttl_days": m.ttl_days, "links": m.links,
         }
 
 
@@ -252,255 +300,484 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sisyphus 记忆系统</title>
 <style>
-:root{--bg:#0f1115;--panel:#181b22;--panel2:#1f2430;--fg:#e6e6e6;--dim:#9aa4b2;--accent:#5aa9ff;--border:#2b3240;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--purple:#bc8cff}
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c27;--border:#222a38;--fg:#e6e9ef;--muted:#8b93a5;--accent:#6ea8fe;--purple:#b98cff;--green:#3fb950;--amber:#d29922;--red:#f85149}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
-header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:5}
-header h1{font-size:16px;font-weight:600}
-header .sub{color:var(--dim);font-size:12px}
-nav{display:flex;gap:6px;padding:12px 22px 0}
-nav button{background:transparent;border:1px solid transparent;color:var(--dim);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px}
-nav button:hover{color:var(--fg)}
-nav button.active{background:var(--panel2);border-color:var(--border);color:var(--fg)}
-main{padding:16px 22px 40px;max-width:1280px;margin:0 auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
-.stat{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px}
-.stat .num{font-size:24px;font-weight:700}
-.stat .label{color:var(--dim);font-size:12px;margin-top:2px}
-.stat .hint{color:var(--dim);font-size:11px;margin-top:6px}
-.toolbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-input,select{background:var(--panel2);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:8px 12px;font-size:13px;outline:none}
-input{flex:1;min-width:220px}
-input:focus{border-color:var(--accent)}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
-.card:hover{border-color:var(--accent)}
-.card .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.badge{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--panel2);color:var(--dim)}
-.badge.type{background:rgba(90,169,255,.15);color:var(--accent)}
-.badge.ok{background:rgba(63,185,80,.15);color:var(--ok)}
-.badge.warn{background:rgba(210,153,34,.15);color:var(--warn)}
-.badge.bad{background:rgba(248,81,73,.15);color:var(--bad)}
-.badge.purple{background:rgba(188,140,255,.15);color:var(--purple)}
-.card .title{font-weight:600;flex:1;min-width:120px}
-.card .preview{color:var(--dim);font-size:12.5px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:hidden}
-.card .meta{color:var(--dim);font-size:11px;margin-top:8px;display:flex;gap:10px;flex-wrap:wrap}
-.pre{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
-.muted{color:var(--dim)}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-button.btn{background:var(--panel2);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12.5px}
-button.btn:hover{border-color:var(--accent)}
-button.btn.ok{color:var(--ok)} button.btn.bad{color:var(--bad)}
-h2{font-size:15px;margin:18px 0 10px}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-td,th{border-bottom:1px solid var(--border);padding:7px 8px;text-align:left;vertical-align:top}
-th{color:var(--dim);font-weight:500}
-details summary{cursor:pointer;color:var(--accent)}
-dialog{background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:12px;padding:0;max-width:820px;width:92vw}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-.dlg-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)}
-.dlg-body{padding:14px 16px;max-height:70vh;overflow:auto}
-.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin-bottom:12px;font-size:12.5px}
-.kv div:nth-child(odd){color:var(--dim)}
-.hidden{display:none}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.app{display:flex;min-height:100vh}
+.sidebar{width:212px;flex:0 0 212px;border-right:1px solid var(--border);background:var(--panel);padding:16px 10px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#6ea8fe,#b98cff);display:flex;align-items:center;justify-content:center;font-weight:700;color:#0b0e14;font-size:15px}
+.brand .name{font-size:14px;font-weight:600;letter-spacing:.2px}
+.brand .tag{font-size:11px;color:var(--muted)}
+.nav-item{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:8px;border:0;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;text-align:left}
+.nav-item:hover{color:var(--fg);background:var(--panel2)}
+.nav-item.active{color:var(--fg);background:var(--panel2);box-shadow:inset 2px 0 0 var(--accent)}
+.nav-item .ico{width:16px;text-align:center;opacity:.9}
+.nav-badge{margin-left:auto;background:rgba(210,153,34,.18);color:var(--amber);border-radius:10px;font-size:11px;padding:0 6px;line-height:17px}
+.side-foot{margin-top:auto;padding:10px 8px;color:var(--muted);font-size:11px;border-top:1px solid var(--border)}
+.main{flex:1;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border);background:rgba(11,14,20,.85);position:sticky;top:0;z-index:4;backdrop-filter:blur(8px)}
+.topbar h1{font-size:17px;font-weight:650}
+.topbar p{font-size:12px;color:var(--muted);margin-top:2px}
+.content{padding:20px 24px 60px;max-width:1180px}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.kpi-label{font-size:11.5px;color:var(--muted)}
+.kpi-value{font-size:22px;font-weight:650;margin-top:2px;letter-spacing:-.3px}
+.kpi-value.ok{color:var(--green)} .kpi-value.warn{color:var(--amber)}
+.kpi-hint{font-size:11px;color:var(--muted);margin-top:3px}
+.charts{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;margin-bottom:14px}
+@media(max-width:860px){.charts{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.panel h3{font-size:13px;font-weight:600}
+button.link{background:none;border:0;color:var(--accent);cursor:pointer;font-size:12px;padding:0}
+.donut-wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.donut{width:130px;height:130px;border-radius:50%;position:relative;flex:0 0 auto}
+.donut-hole{position:absolute;inset:16px;border-radius:50%;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-hole b{font-size:19px} .donut-hole span{font-size:10px;color:var(--muted)}
+.legend{display:flex;flex-direction:column;gap:4px;min-width:150px}
+.legend-row{display:flex;align-items:center;gap:6px;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend-name{flex:1} .legend-val{color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:110px;padding-top:6px}
+.bar-day{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.bar-track{height:80px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px}
+.bar{width:40%;border-radius:2px 2px 0 0;min-height:1px;background:var(--accent);opacity:.85}
+.bar.mem{background:var(--purple)}
+.bar-label{font-size:9px;color:var(--muted);white-space:nowrap}
+.bar-legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px}
+.eval-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.eval-card{border:1px solid var(--border);background:var(--panel2);border-radius:8px;padding:10px 12px}
+.eval-card .eval-name{font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.eval-card .eval-main{font-size:19px;font-weight:650}
+.eval-card .eval-main span{font-size:11px;color:var(--muted);font-weight:400;margin-left:4px}
+.eval-card .eval-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.mem-row{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.mem-row:last-child{border-bottom:0}
+.mem-row:hover .mem-title{color:var(--accent)}
+.mem-row .mem-title{font-weight:550;font-size:13px}
+.mem-row .mem-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.mem-row .mem-preview{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+input,select{background:var(--panel2);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:8px 11px;font-size:12.5px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+input{flex:1;min-width:200px}
+.btn{background:var(--panel2);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:rgba(110,168,254,.15);border-color:rgba(110,168,254,.5);color:var(--accent)}
+.btn.ok{color:var(--green)} .btn.bad{color:var(--red)}
+.badge{display:inline-flex;align-items:center;font-size:10.5px;line-height:17px;padding:0 6px;border-radius:5px;background:var(--panel2);color:var(--muted);white-space:nowrap}
+.badge.type{background:rgba(110,168,254,.12);color:var(--accent)}
+.badge.green{background:rgba(63,185,80,.14);color:var(--green)}
+.badge.amber{background:rgba(210,153,34,.14);color:var(--amber)}
+.badge.red{background:rgba(248,81,73,.14);color:var(--red)}
+.badge.purple{background:rgba(185,140,255,.14);color:var(--purple)}
+.mem-card{display:flex;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:8px;cursor:pointer}
+.mem-card:hover{border-color:var(--accent)}
+.mem-card .bar-left{width:3px;border-radius:2px;background:var(--accent);flex:0 0 3px}
+.mem-card .mc-main{flex:1;min-width:0}
+.mem-card .mc-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mem-card .mc-title{font-weight:600;font-size:13.5px}
+.mem-card .mc-preview{font-size:12px;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mem-card .mc-meta{font-size:11px;color:var(--muted);margin-top:5px;display:flex;gap:10px;flex-wrap:wrap}
+.stars{color:var(--amber);font-size:11px;letter-spacing:1px}
+.empty{color:var(--muted);text-align:center;padding:28px 10px;font-size:12.5px}
+.drawer-backdrop{position:fixed;inset:0;background:rgba(4,6,10,.6);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(620px,94vw);background:var(--panel);border-left:1px solid var(--border);z-index:21;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(0,0,0,.45)}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.drawer-body{padding:14px 16px;overflow:auto}
+.hidden{display:none!important}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:12px;margin:10px 0}
+.kv .k{color:var(--muted)} .kv .v{word-break:break-word}
+.pre{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:45vh;overflow:auto}
+blockquote{border-left:3px solid var(--border);padding:6px 10px;margin:6px 0;color:var(--muted);background:var(--panel2);border-radius:0 6px 6px 0;font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:20px;padding:4px 11px;font-size:11.5px;cursor:pointer}
+.chip.active{color:var(--fg);border-color:var(--accent);background:rgba(110,168,254,.12)}
+.cand-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.cand-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+.cand-title{font-weight:600}
+.cand-content{font-size:12.5px;color:var(--fg);margin-bottom:8px;white-space:pre-wrap}
+.cand-actions{display:flex;gap:8px;margin-top:8px}
+.eval-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.eval-panel h3{font-size:13px;margin-bottom:8px}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px 14px;font-size:12px}
+.metric-grid .m{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border);padding:4px 0}
+.metric-grid .m span:first-child{color:var(--muted)}
+.bytype{margin-top:8px;font-size:11.5px}
+.bytype .row{display:flex;align-items:center;gap:8px;margin:3px 0}
+.bytype .name{width:150px;color:var(--muted)}
+.bytype .track{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
+.bytype .fill{height:100%;background:var(--accent);border-radius:3px}
+.bytype .val{width:70px;text-align:right;color:var(--muted)}
+mark{background:rgba(210,153,34,.35);color:var(--fg);border-radius:2px;padding:0 1px}
 </style>
 </head>
 <body>
-<header>
-  <h1>Sisyphus 记忆系统</h1>
-  <span class="sub" id="subtitle">本地仪表盘 · 只绑定 127.0.0.1</span>
-</header>
-<nav>
-  <button class="tab active" data-tab="overview">概览</button>
-  <button class="tab" data-tab="memories">记忆</button>
-  <button class="tab" data-tab="candidates">候选memory</button>
-  <button class="tab" data-tab="sessions">会话归档</button>
-  <button class="tab" data-tab="evals">评测</button>
-</nav>
-<main>
-  <section id="tab-overview">
-    <div class="grid" id="stats"></div>
-    <h2>最新评测结果</h2>
-    <div id="overview-evals"></div>
-    <h2>候选层</h2>
-    <div id="overview-candidates"></div>
-  </section>
-
-  <section id="tab-memories" class="hidden">
-    <div class="toolbar">
-      <input id="mem-search" placeholder="搜索记忆（关键词，实时过滤）">
-      <select id="mem-type"><option value="">全部类型</option></select>
-    </div>
-    <div id="mem-list"></div>
-  </section>
-
-  <section id="tab-candidates" class="hidden">
-    <p class="muted" style="margin-bottom:10px">候选记忆不会参与检索；通过验证门的候选可由你在这里人工推广或拒绝。</p>
-    <div id="cand-list"></div>
-  </section>
-
-  <section id="tab-sessions" class="hidden">
-    <div class="toolbar">
-      <input id="sess-search" placeholder="搜索原始会话归档（例如：Electron 43 / 某个报错原文）">
-      <button class="btn" id="sess-run">搜索</button>
-    </div>
-    <div id="sess-list"></div>
-  </section>
-
-  <section id="tab-evals" class="hidden">
-    <div id="eval-list"></div>
-  </section>
-</main>
-
-<dialog id="detail">
-  <div class="dlg-head"><strong id="detail-title"></strong><button class="btn" id="detail-close">关闭</button></div>
-  <div class="dlg-body" id="detail-body"></div>
-</dialog>
-
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">S</div><div><div class="name">Sisyphus</div><div class="tag">记忆系统控制台</div></div></div>
+    <button class="nav-item active" data-page="overview"><span class="ico">◈</span>概览</button>
+    <button class="nav-item" data-page="memories"><span class="ico">▤</span>记忆</button>
+    <button class="nav-item" data-page="candidates"><span class="ico">◍</span>候选审核<span class="nav-badge hidden" id="cand-badge"></span></button>
+    <button class="nav-item" data-page="archive"><span class="ico">◫</span>会话归档</button>
+    <button class="nav-item" data-page="evals"><span class="ico">◔</span>评测</button>
+    <div class="side-foot">本地 127.0.0.1 · 只读浏览<br>数据来自 ~/.omo 与 evals/</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div><h1 id="page-title">概览</h1><p id="page-sub">记忆系统整体状态与最近活动</p></div>
+      <button class="btn" id="refresh">刷新</button>
+    </header>
+    <main class="content" id="content"><div class="empty">加载中…</div></main>
+  </div>
+</div>
+<div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+<aside class="drawer hidden" id="drawer">
+  <div class="drawer-head"><div><div style="font-weight:650;font-size:14px" id="drawer-title"></div><div class="muted" style="font-size:11px;margin-top:2px" id="drawer-sub"></div></div><button class="btn" id="drawer-close">关闭</button></div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
 <script>
-const $ = (s) => document.querySelector(s);
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TYPES = {
+  lesson: ["教训", "#d29922"], decision: ["决策", "#3fb950"], pattern: ["模式", "#58a6ff"],
+  project_context: ["项目", "#79c0ff"], user_preference: ["偏好", "#d2a8ff"], note: ["笔记", "#8b949e"],
+  idea: ["想法", "#ffa657"], conversation: ["对话", "#a371f7"], reflection: ["反思", "#f85149"],
+  compressed: ["压缩", "#7d8590"], fix: ["修复", "#f778ba"]
+};
+const EVAL_LABELS = {
+  "baseline-results.json": "私有检索集 (30)",
+  "public_results_locomo_1986.json": "LoCoMo 检索 (1986)",
+  "public_results_longmemeval_s_500.json": "LongMemEval S 检索 (500)",
+  "e2e_lme_s_60.json": "端到端 · head · deepseek (60)",
+  "e2e_lme_s_60_nomem.json": "端到端 · 无记忆基线",
+  "e2e_lme_s_fact60_head_nv.json": "端到端 · head · NVIDIA (60)",
+  "e2e_lme_s_fact60_passage_nv.json": "端到端 · passage 单窗口 (60)",
+  "e2e_lme_s_fact60_passage_mw_nv.json": "端到端 · passage 多窗口 (60)",
+  "e2e_lme_s_abs30_nv.json": "弃答 30/30 · passage",
+  "e2e_lme_s_abs30.json": "弃答 部分 (15/30)"
+};
+const EVAL_ORDER = ["baseline-results.json", "public_results_locomo_1986.json", "public_results_longmemeval_s_500.json",
+  "e2e_lme_s_fact60_passage_mw_nv.json", "e2e_lme_s_fact60_passage_nv.json", "e2e_lme_s_fact60_head_nv.json",
+  "e2e_lme_s_60_nomem.json", "e2e_lme_s_abs30_nv.json"];
+
+let current = "overview";
+let overviewData = null;
+let candFilter = "all";
+let memQuery = "";
+let memType = "";
+
 async function api(path, opts) {
-  const r = await fetch(path, opts);
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
   return data;
 }
-document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-  const name = btn.dataset.tab;
-  ["overview","memories","candidates","sessions","evals"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
-  if (name === "memories") loadMemories();
-  if (name === "candidates") loadCandidates();
-  if (name === "evals") loadEvals();
-}));
+function typeBadge(t) { const x = TYPES[t] || [t, "#8b949e"]; return '<span class="badge type" style="color:' + x[1] + ';background:' + x[1] + '22">' + esc(x[0]) + ' · ' + esc(t) + '</span>'; }
+function stars(n) { n = Number(n || 0); return '<span class="stars">' + "★".repeat(Math.max(0, Math.min(10, n))) + "</span>"; }
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
-function badge(text, cls) { return '<span class="badge ' + (cls || "") + '">' + esc(text) + '</span>'; }
+function setPage(page) {
+  current = page;
+  $$(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  const meta = {
+    overview: ["概览", "记忆系统整体状态与最近活动"],
+    memories: ["记忆", "搜索、筛选、查看完整内容与证据"],
+    candidates: ["候选审核", "自动抽取的候选记忆，人工确认后才写入精选库"],
+    archive: ["会话归档", "原始对话轮次全文搜索"],
+    evals: ["评测", "各项基准与端到端评测结果"]
+  }[page];
+  $("#page-title").textContent = meta[0];
+  $("#page-sub").textContent = meta[1];
+  $("#content").innerHTML = '<div class="empty">加载中…</div>';
+  if (page === "overview") loadOverview();
+  else if (page === "memories") loadMemoriesPage();
+  else if (page === "candidates") loadCandidatesPage();
+  else if (page === "archive") loadArchivePage();
+  else if (page === "evals") loadEvalsPage();
+}
+$$(".nav-item").forEach(b => b.addEventListener("click", () => setPage(b.dataset.page)));
+$("#refresh").addEventListener("click", () => setPage(current));
+
+async function ensureOverview() {
+  if (!overviewData) overviewData = await api("/api/overview");
+  return overviewData;
+}
+
+function kpi(label, value, hint, cls) {
+  return '<div class="kpi"><div class="kpi-label">' + esc(label) + '</div><div class="kpi-value ' + (cls || "") + '">' + esc(value) +
+    '</div><div class="kpi-hint">' + esc(hint || "") + '</div></div>';
+}
+
+function typeDonut(byType) {
+  const entries = Object.entries(byType || {}).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((s, x) => s + x[1], 0) || 1;
+  let acc = 0;
+  const parts = entries.map(([t, n]) => {
+    const color = (TYPES[t] || [])[1] || "#8b949e";
+    const from = acc / total * 100, to = (acc + n) / total * 100;
+    acc += n;
+    return color + " " + from + "% " + to + "%";
+  });
+  const bg = entries.length ? "conic-gradient(" + parts.join(",") + ")" : "#222a38";
+  const legend = entries.map(([t, n]) =>
+    '<div class="legend-row"><span class="dot" style="background:' + ((TYPES[t] || [])[1] || "#8b949e") + '"></span>' +
+    '<span class="legend-name">' + esc((TYPES[t] || [t])[0]) + ' <span style="color:var(--muted)">' + esc(t) + '</span></span>' +
+    '<span class="legend-val">' + n + '</span></div>').join("");
+  return '<div class="panel"><div class="panel-head"><h3>记忆类型分布</h3></div>' +
+    '<div class="donut-wrap"><div class="donut" style="background:' + bg + '"><div class="donut-hole"><b>' + total + '</b><span>条记忆</span></div></div>' +
+    '<div class="legend">' + legend + '</div></div></div>';
+}
+
+function dailyBars(arch, mems) {
+  const max = Math.max(1, ...arch.map(x => x.count), ...mems.map(x => x.count));
+  const cols = arch.map((x, i) => {
+    const m = mems[i] ? mems[i].count : 0;
+    const h1 = Math.round(x.count / max * 80), h2 = Math.round(m / max * 80);
+    return '<div class="bar-day" title="' + esc(x.date) + '：归档 ' + x.count + ' 轮 / 新增 ' + m + ' 条">' +
+      '<div class="bar-track"><div class="bar" style="height:' + h1 + 'px"></div><div class="bar mem" style="height:' + h2 + 'px"></div></div>' +
+      '<div class="bar-label">' + esc(x.date) + '</div></div>';
+  }).join("");
+  return '<div class="panel"><div class="panel-head"><h3>近 14 天：归档轮次 / 新增记忆</h3></div><div class="bars">' + cols + '</div>' +
+    '<div class="bar-legend"><span><span class="dot" style="background:var(--accent)"></span> 归档轮次</span>' +
+    '<span><span class="dot" style="background:var(--purple)"></span> 新增记忆</span></div></div>';
+}
+
+function fmtMetric(key, value) {
+  if (value == null) return "—";
+  if (typeof value === "number") {
+    if (/(accuracy|hit|rate)/i.test(key)) return (value * 100).toFixed(1) + "%";
+    if (/latency/i.test(key)) return Math.round(value * 10) / 10 + " ms";
+    return String(Math.round(value * 10000) / 10000);
+  }
+  return JSON.stringify(value);
+}
+function metricMain(summary) {
+  if (typeof summary.fact_accuracy === "number") {
+    return [fmtMetric("fact_accuracy", summary.fact_accuracy), "事实题准确率", "hit@5 " + fmtMetric("fact_retrieval_hit_at_k", summary.fact_retrieval_hit_at_k)];
+  }
+  if (typeof summary.hit_at_k === "number") {
+    return [fmtMetric("hit_at_k", summary.hit_at_k), "Hit@" + (summary.top_k || 5), "MRR " + fmtMetric("mrr", summary.mrr)];
+  }
+  if (typeof summary.abstention_accuracy === "number") {
+    return [fmtMetric("abstention_accuracy", summary.abstention_accuracy), "弃答准确率", "共 " + (summary.abstention_cases || summary.cases || 0) + " 题"];
+  }
+  return ["—", "", ""];
+}
+function evalHighlights(evals) {
+  const byName = {};
+  evals.forEach(e => byName[e.file] = e);
+  const ordered = EVAL_ORDER.filter(n => byName[n]).map(n => byName[n]).concat(evals.filter(e => !EVAL_ORDER.includes(e.file)));
+  return ordered.slice(0, 6).map(e => {
+    const [main, mainLabel, sub] = metricMain(e.summary || {});
+    return '<div class="eval-card"><div class="eval-name">' + esc(EVAL_LABELS[e.file] || e.file) + '</div>' +
+      '<div class="eval-main">' + esc(main) + ' <span>' + esc(mainLabel) + '</span></div>' +
+      '<div class="eval-sub">' + esc(sub) + '</div></div>';
+  }).join("");
+}
+
+function memRow(m) {
+  return '<div class="mem-row" data-id="' + esc(m.id) + '"><div style="flex:1;min-width:0">' +
+    '<div style="display:flex;gap:6px;align-items:center">' + (m.types || []).map(typeBadge).join("") +
+    '<span class="mem-title">' + esc(m.title) + '</span></div>' +
+    '<div class="mem-preview">' + esc(m.preview || "") + '</div>' +
+    '<div class="mem-meta">' + esc(m.id) + ' · 更新 ' + esc(m.updated_at || "") + '</div></div></div>';
+}
+function bindMemRows(scope) {
+  $$(".mem-row", scope || document).forEach(r => r.addEventListener("click", () => openMemory(r.dataset.id)));
+  $$(".mem-card", scope || document).forEach(r => r.addEventListener("click", () => openMemory(r.dataset.id)));
+}
 
 async function loadOverview() {
-  const o = await api("/api/overview");
+  let o;
+  try { o = await api("/api/overview"); overviewData = o; }
+  catch (e) { $("#content").innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; return; }
   const c = o.memories, a = o.archive, cd = o.candidates;
-  const cards = [
-    ["总记忆", c.total, c.raw + " raw + " + c.refined + " refined", ""],
-    ["活跃记忆", c.active, "status=active", "ok"],
-    ["会话归档", a.turns + " 轮", a.days + " 个日期文件", ""],
-    ["候选记忆", cd.total, JSON.stringify(cd.by_status), cd.total ? "warn" : ""],
-    ["快照", o.snapshots, "~/.omo/snapshots", ""],
-    ["评测文件", o.evals.length, "evals/*.json", ""],
-  ];
-  $("#stats").innerHTML = cards.map(x =>
-    '<div class="stat"><div class="num">' + esc(x[1]) + '</div><div class="label">' + esc(x[0]) +
-    '</div><div class="hint">' + esc(x[2]) + '</div></div>').join("");
-  $("#overview-evals").innerHTML = renderEvals(o.evals).slice(0, 4000);
-  $("#overview-candidates").innerHTML = renderCandidates((await api("/api/candidates")).candidates).slice(0, 4000) ||
-    '<p class="muted">当前没有候选记忆。</p>';
+  const bs = cd.by_status || {};
+  const pending = bs.pending || 0, conflict = bs.conflict || 0;
+  const badge = $("#cand-badge");
+  if (pending + conflict > 0) { badge.textContent = pending + conflict; badge.classList.remove("hidden"); } else { badge.classList.add("hidden"); }
+  let html = '<div class="kpi-row">' +
+    kpi("总记忆", c.total, c.raw + " raw · " + c.refined + " refined") +
+    kpi("活跃记忆", c.active, "status = active", "ok") +
+    kpi("会话归档", a.turns, a.days + " 个日期文件") +
+    kpi("候选记忆", cd.total, pending + " 待审核 · " + conflict + " 冲突", (pending + conflict) ? "warn" : "") +
+    kpi("快照", o.snapshots, "~/.omo/snapshots") +
+    kpi("评测", (o.evals || []).length, "evals/*.json") + '</div>';
+  html += '<div class="charts">' + typeDonut(o.by_type) + dailyBars(o.daily_archive || [], o.daily_memories || []) + '</div>';
+  html += '<div class="panel"><div class="panel-head"><h3>最新评测</h3><button class="link" id="to-evals">全部 →</button></div><div class="eval-cards">' + evalHighlights(o.evals || []) + '</div></div>';
+  html += '<div class="panel"><div class="panel-head"><h3>最近更新</h3><button class="link" id="to-memories">全部 →</button></div>' +
+    ((o.recent_memories || []).map(memRow).join("") || '<div class="empty">暂无记忆</div>') + '</div>';
+  $("#content").innerHTML = html;
+  bindMemRows();
+  $("#to-evals").addEventListener("click", () => setPage("evals"));
+  $("#to-memories").addEventListener("click", () => setPage("memories"));
 }
 
-function renderEvals(evals) {
-  if (!evals || !evals.length) return '<p class="muted">还没有评测结果文件。</p>';
-  return evals.map(e => {
-    const s = e.summary || {};
-    const keys = Object.keys(s).filter(k => !["by_type","by_status"].includes(k));
-    return '<div class="card" style="cursor:default"><div class="top"><span class="badge">' + esc(e.file) +
-      '</span></div><div class="meta">' + keys.map(k => esc(k) + "=" + esc(JSON.stringify(s[k]))).join(" · ") +
-      '</div>' + (s.by_type ? '<div class="meta">' + Object.entries(s.by_type).map(([k,v]) => esc(k) + ": " + esc(JSON.stringify(v))).join(" · ") + '</div>' : '') + '</div>';
-  }).join("");
+async function loadMemoriesPage() {
+  let o;
+  try { o = await ensureOverview(); } catch (e) { $("#content").innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+  const types = Object.keys(o.by_type || {}).sort();
+  $("#content").innerHTML =
+    '<div class="toolbar"><input id="mem-q" placeholder="搜索标题 / 内容 / 标签…">' +
+    '<select id="mem-type"><option value="">全部类型</option>' +
+    types.map(t => '<option value="' + esc(t) + '">' + esc((TYPES[t] || [t])[0]) + ' · ' + esc(t) + '</option>').join("") +
+    '</select><span class="muted" id="mem-count" style="font-size:12px"></span></div><div id="mem-list"></div>';
+  $("#mem-q").addEventListener("input", debounce(() => { memQuery = $("#mem-q").value; loadMemoryRows(); }, 200));
+  $("#mem-type").addEventListener("change", () => { memType = $("#mem-type").value; loadMemoryRows(); });
+  loadMemoryRows();
+}
+async function loadMemoryRows() {
+  let data;
+  try { data = await api("/api/memories?q=" + encodeURIComponent(memQuery) + "&type=" + encodeURIComponent(memType)); }
+  catch (e) { return; }
+  const list = data.memories || [];
+  $("#mem-count").textContent = list.length + " 条";
+  $("#mem-list").innerHTML = list.length ? list.map(m => {
+    const t = (m.types || [])[0] || "note";
+    const color = (TYPES[t] || [])[1] || "#8b949e";
+    return '<div class="mem-card" data-id="' + esc(m.id) + '"><div class="bar-left" style="background:' + color + '"></div><div class="mc-main">' +
+      '<div class="mc-head">' + (m.types || []).map(typeBadge).join("") + '<span class="mc-title">' + esc(m.title) + '</span>' + stars(m.importance) +
+      (m.status && m.status !== "active" ? ' <span class="badge amber">' + esc(m.status) + '</span>' : "") + '</div>' +
+      '<div class="mc-preview">' + esc(m.preview || "") + '</div>' +
+      '<div class="mc-meta"><span>' + esc(m.id) + '</span>' + (m.tags || []).map(t => '<span>#' + esc(t) + '</span>').join("") +
+      '<span>更新 ' + esc(m.updated_at || "") + '</span>' + (m.source ? '<span>来源 ' + esc(m.source) + '</span>' : "") + '</div>' +
+      '</div></div>';
+  }).join("") : '<div class="empty">没有匹配的记忆</div>';
+  bindMemRows($("#mem-list"));
 }
 
-let allMemories = [];
-async function loadMemories() {
-  const q = $("#mem-search").value.trim();
-  const t = $("#mem-type").value;
-  const data = await api("/api/memories?q=" + encodeURIComponent(q) + "&type=" + encodeURIComponent(t));
-  allMemories = data.memories;
-  $("#mem-list").innerHTML = allMemories.length ? allMemories.map(m =>
-    '<div class="card" data-id="' + esc(m.id) + '"><div class="top">' +
-    (m.types || []).map(x => badge(x, "type")).join("") +
-    '<span class="title">' + esc(m.title) + '</span><span class="badge">⭐ ' + esc(m.importance) + '</span>' +
-    (m.status && m.status !== "active" ? badge(m.status, m.status === "superseded" ? "bad" : "warn") : "") + '</div>' +
-    '<div class="preview">' + esc(m.preview) + '</div><div class="meta"><span>' + esc(m.id) + '</span><span>更新 ' + esc(m.updated_at || "") +
-    '</span>' + (m.source ? '<span>来源 ' + esc(m.source) + '</span>' : "") + '</div></div>').join("")
-    : '<p class="muted">没有找到匹配的记忆。</p>';
-  document.querySelectorAll("#mem-list .card").forEach(c => c.addEventListener("click", () => showMemory(c.dataset.id)));
-  if (!$("#mem-type").dataset.filled) {
-    const types = new Set();
-    allMemories.forEach(m => (m.types || []).forEach(t => types.add(t)));
-    [...types].sort().forEach(t => { const o = document.createElement("option"); o.value = t; o.textContent = t; $("#mem-type").appendChild(o); });
-    $("#mem-type").dataset.filled = "1";
-  }
+async function openMemory(id) {
+  let m;
+  try { m = await api("/api/memory/" + encodeURIComponent(id)); } catch (e) { return; }
+  $("#drawer-title").textContent = m.title || m.id;
+  $("#drawer-sub").textContent = m.id;
+  const kv = [["类型", (m.types || []).map(typeBadge).join(" ") || "—"], ["状态", esc(m.status)],
+    ["重要性", stars(m.importance)], ["来源", esc(m.source || "—")], ["会话", esc(m.session_id || "—")],
+    ["创建", esc(m.created_at || "—")], ["更新", esc(m.updated_at || "—")]];
+  if (m.valid_from || m.valid_to) kv.push(["有效期", esc(m.valid_from || "…") + " → " + esc(m.valid_to || "…")]);
+  if (m.supersedes) kv.push(["取代", esc(m.supersedes)]);
+  if (m.superseded_by) kv.push(["被取代", esc(m.superseded_by)]);
+  if (m.ttl_days) kv.push(["TTL", esc(m.ttl_days) + " 天"]);
+  if (m.tags && m.tags.length) kv.push(["标签", m.tags.map(t => '<span class="badge">#' + esc(t) + '</span>').join(" ")]);
+  let body = '<div class="kv">' + kv.map(x => '<div class="k">' + x[0] + '</div><div class="v">' + x[1] + '</div>').join("") + '</div>';
+  if (m.evidence && m.evidence.length) body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">证据</div>' + m.evidence.map(e => '<blockquote>' + esc(e) + '</blockquote>').join("");
+  body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">内容</div><div class="pre">' + esc(m.content || "") + '</div>';
+  if (m.links && m.links.length) body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">链接</div>' + m.links.map(l => '<span class="badge">' + esc(l) + '</span>').join(" ");
+  $("#drawer-body").innerHTML = body;
+  $("#drawer").classList.remove("hidden");
+  $("#drawer-backdrop").classList.remove("hidden");
 }
-$("#mem-search").addEventListener("input", () => { clearTimeout(window._mt); window._mt = setTimeout(loadMemories, 200); });
-$("#mem-type").addEventListener("change", loadMemories);
+function closeDrawer() { $("#drawer").classList.add("hidden"); $("#drawer-backdrop").classList.add("hidden"); }
+$("#drawer-close").addEventListener("click", closeDrawer);
+$("#drawer-backdrop").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 
-async function showMemory(id) {
-  const m = await api("/api/memory/" + encodeURIComponent(id));
-  $("#detail-title").textContent = m.title;
-  $("#detail-body").innerHTML =
-    '<div class="kv"><div>id</div><div>' + esc(m.id) + '</div><div>types</div><div>' + esc((m.types || []).join(", ")) +
-    '</div><div>status</div><div>' + esc(m.status) + '</div><div>importance</div><div>' + esc(m.importance) +
-    '</div><div>tags</div><div>' + esc((m.tags || []).join(", ")) + '</div><div>source</div><div>' + esc(m.source) +
-    '</div><div>session</div><div>' + esc(m.session_id) + '</div><div>created</div><div>' + esc(m.created_at) +
-    '</div><div>updated</div><div>' + esc(m.updated_at) + '</div>' +
-    (m.valid_from || m.valid_to ? '<div>valid</div><div>' + esc(m.valid_from) + " → " + esc(m.valid_to) + '</div>' : '') +
-    (m.supersedes ? '<div>supersedes</div><div>' + esc(m.supersedes) + '</div>' : '') +
-    (m.superseded_by ? '<div>superseded_by</div><div>' + esc(m.superseded_by) + '</div>' : '') +
-    (m.ttl_days ? '<div>ttl_days</div><div>' + esc(m.ttl_days) + '</div>' : '') +
-    '</div>' + (m.evidence && m.evidence.length ? '<h2>证据</h2><div class="pre">' + esc(m.evidence.join("\n")) + '</div>' : '') +
-    '<h2>内容</h2><div class="pre">' + esc(m.content) + '</div>';
-  $("#detail").showModal();
+async function loadCandidatesPage() {
+  let data;
+  try { data = await api("/api/candidates"); } catch (e) { return; }
+  const cands = data.candidates || [];
+  const statuses = ["all", "pending", "conflict", "promoted", "rejected", "merged"];
+  const counts = {};
+  cands.forEach(c => { const s = c.status || "pending"; counts[s] = (counts[s] || 0) + 1; });
+  $("#content").innerHTML =
+    '<div class="chips">' + statuses.map(s => '<span class="chip ' + (candFilter === s ? "active" : "") + '" data-status="' + s + '">' +
+      (s === "all" ? "全部" : s) + ' ' + (s === "all" ? cands.length : (counts[s] || 0)) + '</span>').join("") + '</div><div id="cand-list"></div>';
+  $$(".chip", $("#content")).forEach(ch => ch.addEventListener("click", () => { candFilter = ch.dataset.status; loadCandidatesPage(); }));
+  renderCandidateList(cands);
 }
-$("#detail-close").addEventListener("click", () => $("#detail").close());
-
-function renderCandidates(cands) {
-  if (!cands || !cands.length) return "";
-  return cands.map(c => {
+function statusBadge(s) {
+  const cls = {promoted: "green", rejected: "red", conflict: "amber", pending: "purple", merged: "green"}[s] || "";
+  return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
+}
+function renderCandidateList(cands) {
+  const shown = cands.filter(c => candFilter === "all" || (c.status || "pending") === candFilter);
+  $("#cand-list").innerHTML = shown.length ? shown.map(c => {
     const st = c.status || "pending";
-    const cls = st === "promoted" ? "ok" : (st === "rejected" ? "bad" : (st === "conflict" ? "warn" : "purple"));
+    const evidence = (c.evidence || []).map(e => '<blockquote>' + esc(e.quote) + '<div style="font-size:10.5px;margin-top:2px">session ' + esc(e.session_id) + '</div></blockquote>').join("");
+    const conflictId = (c.reason || "").startsWith("overlaps:") ? c.reason.slice(9) : "";
     const actions = (st === "pending" || st === "conflict")
-      ? '<div class="row" style="margin-top:8px"><button class="btn ok" data-act="promote" data-id="' + esc(c.id) +
-        '">通过并写入</button><button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝</button></div>'
+      ? '<div class="cand-actions"><button class="btn ok" data-act="promote" data-id="' + esc(c.id) + '">通过并写入</button>' +
+        '<button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝</button>' +
+        (conflictId ? '<button class="btn" data-view="' + esc(conflictId) + '">查看冲突记忆</button>' : "") + '</div>'
       : "";
-    const evidence = (c.evidence || []).map(e => "session " + e.session_id + ": " + e.quote).join("\n");
-    return '<div class="card" style="cursor:default"><div class="top">' + badge(st, cls) + badge(c.type || "", "type") +
-      '<span class="title">' + esc(c.title) + '</span><span class="badge">conf ' + esc(c.confidence) + '</span></div>' +
-      '<div class="preview">' + esc(c.content) + '</div>' +
-      '<div class="meta"><span>' + esc(c.id) + '</span>' + (c.reason ? '<span>原因: ' + esc(c.reason) + '</span>' : "") + '</div>' +
-      (evidence ? '<details><summary>证据</summary><div class="pre" style="margin-top:6px">' + esc(evidence) + '</div></details>' : "") +
-      actions + '</div>';
-  }).join("");
-}
-async function loadCandidates() {
-  const data = await api("/api/candidates");
-  $("#cand-list").innerHTML = renderCandidates(data.candidates) || '<p class="muted">当前没有候选记忆。</p>';
-  document.querySelectorAll("#cand-list button[data-act]").forEach(b => b.addEventListener("click", async () => {
+    return '<div class="cand-card"><div class="cand-top">' + statusBadge(st) + typeBadge(c.type || "note") +
+      '<span class="cand-title">' + esc(c.title) + '</span><span class="badge">conf ' + esc(c.confidence) + '</span></div>' +
+      '<div class="cand-content">' + esc(c.content) + '</div>' +
+      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">原因：' + esc(c.reason) + '</div>' : "") +
+      evidence + actions + '</div>';
+  }).join("") : '<div class="empty">当前没有候选记忆</div>';
+  $$("#cand-list button[data-act]").forEach(b => b.addEventListener("click", async () => {
     try {
       await api("/api/candidates/" + encodeURIComponent(b.dataset.id) + "/" + b.dataset.act, {method: "POST"});
-      await loadCandidates();
+      overviewData = null; loadCandidatesPage();
     } catch (e) { alert(e.message); }
   }));
+  $$("#cand-list button[data-view]").forEach(b => b.addEventListener("click", () => openMemory(b.dataset.view)));
 }
 
-$("#sess-run").addEventListener("click", async () => {
-  const q = $("#sess-search").value.trim();
-  const data = await api("/api/archive?q=" + encodeURIComponent(q));
-  $("#sess-list").innerHTML = data.results.length ? data.results.map(r =>
-    '<div class="card" style="cursor:default"><div class="top">' + badge(r.date) + '<span class="title">' + esc(r.header || "") + '</span></div>' +
-    '<div class="preview" style="max-height:none;white-space:pre-wrap">' + esc(r.content || r.snippet) + '</div></div>').join("")
-    : '<p class="muted">没有找到归档。</p>';
-});
-$("#sess-search").addEventListener("keydown", e => { if (e.key === "Enter") $("#sess-run").click(); });
-
-async function loadEvals() {
-  const data = await api("/api/evals");
-  $("#eval-list").innerHTML = renderEvals(data.evals);
+function highlight(text, q) {
+  let out = esc(text || "");
+  const terms = (q || "").split(/\s+/).filter(t => t.length >= 2);
+  terms.forEach(t => {
+    const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
+    out = out.replace(re, m => "<mark>" + m + "</mark>");
+  });
+  return out;
+}
+async function loadArchivePage() {
+  $("#content").innerHTML =
+    '<div class="toolbar"><input id="sess-q" placeholder="搜索原始会话归档，例如：Electron 43 / 某个报错原文（留空看最近）">' +
+    '<button class="btn primary" id="sess-run">搜索</button></div><div id="sess-list"></div>';
+  $("#sess-run").addEventListener("click", runArchiveSearch);
+  $("#sess-q").addEventListener("keydown", e => { if (e.key === "Enter") runArchiveSearch(); });
+  runArchiveSearch();
+}
+async function runArchiveSearch() {
+  const q = $("#sess-q") ? $("#sess-q").value.trim() : "";
+  let data;
+  try { data = await api("/api/archive?q=" + encodeURIComponent(q)); } catch (e) { return; }
+  const results = data.results || [];
+  $("#sess-list").innerHTML = results.length ? results.map(r =>
+    '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><h3 style="font-weight:550">' +
+    '<span class="badge">' + esc(r.date) + '</span> ' + esc(r.header || "") + '</h3></div>' +
+    '<div class="pre" style="max-height:none">' + highlight(r.content || r.snippet || "", q) + '</div></div>').join("")
+    : '<div class="empty">没有找到归档</div>';
 }
 
-loadOverview();
+async function loadEvalsPage() {
+  const o = await ensureOverview();
+  $("#content").innerHTML = renderEvalPanels(o.evals || []);
+}
+function renderEvalPanels(evals) {
+  if (!evals.length) return '<div class="empty">还没有评测结果文件（evals/*.json）</div>';
+  const byName = {};
+  evals.forEach(e => byName[e.file] = e);
+  const ordered = EVAL_ORDER.filter(n => byName[n]).map(n => byName[n]).concat(evals.filter(e => !EVAL_ORDER.includes(e.file)));
+  return ordered.map(e => {
+    const s = e.summary || {};
+    const metrics = Object.keys(s).filter(k => k !== "by_type" && k !== "by_status").map(k =>
+      '<div class="m"><span>' + esc(k) + '</span><span>' + esc(fmtMetric(k, s[k])) + '</span></div>').join("");
+    let byType = "";
+    if (s.by_type && typeof s.by_type === "object") {
+      const entries = Object.entries(s.by_type).map(([k, v]) => [k, typeof v === "object" ? (v.acc != null ? v.acc : 0) : v,
+        typeof v === "object" ? (v.n || 0) : 0]);
+      byType = '<div class="bytype"><div class="muted" style="margin-bottom:4px">按题型</div>' + entries.map(([k, acc, n]) =>
+        '<div class="row"><span class="name">' + esc(k) + '</span><span class="track"><span class="fill" style="width:' + Math.round(acc * 100) + '%"></span></span>' +
+        '<span class="val">' + (acc * 100).toFixed(1) + '%' + (n ? " (" + n + ")" : "") + '</span></div>').join("") + '</div>';
+    }
+    return '<div class="eval-panel"><h3>' + esc(EVAL_LABELS[e.file] || e.file) + '</h3><div class="metric-grid">' + metrics + '</div>' + byType + '</div>';
+  }).join("");
+}
+
+setPage("overview");
 </script>
 </body>
 </html>
 """
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
