@@ -61,6 +61,8 @@ MemoryStore ~/.omo/memory/  ◀── promote_pending（仅通过验证且无冲
 # 回填旧 OpenCode / DSH 会话到归档（幂等）
 python3 -m sisyphus.memory.session_log backfill-opencode
 python3 -m sisyphus.memory.session_log backfill-dsh
+# 一键自动学习：回填新会话 → 增量抽取候选（--apply 才会自动写入通过验证门的候选）
+python3 -m sisyphus.memory.auto_learn --sleep 2
 # 抽取（默认只生成 pending 候选，不写精选库）
 python3 -m sisyphus.memory.candidates extract --limit 20 --since 2026-12-29
 # 增量：只处理没抽过的轮次（状态在 ~/.omo/candidates/extract-state.json）

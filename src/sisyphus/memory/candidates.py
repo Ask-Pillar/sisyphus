@@ -455,6 +455,11 @@ def _make_llm_client():
     return client
 
 
+def make_llm_client():
+    """Public wrapper around the LLM client used by extraction (env + OpenCode auth fallback)."""
+    return _make_llm_client()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Sisyphus candidate memory pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
