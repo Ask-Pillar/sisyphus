@@ -519,7 +519,8 @@ def _make_llm_client():
             key = ""
     if not key:
         raise SystemExit("No LLM API key: set SISYPHUS_LLM_API_KEY or create ~/.omo/llm.json")
-    client = LLMClient(api_key=key, base_url=base_url, model=model)
+    timeout = int(os.environ.get("SISYPHUS_LLM_TIMEOUT", "120"))
+    client = LLMClient(api_key=key, base_url=base_url, model=model, timeout=timeout)
     return client
 
 

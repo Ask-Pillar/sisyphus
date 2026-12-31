@@ -187,6 +187,7 @@ def test_make_llm_client_reads_local_llm_json(tmp_path, monkeypatch):
     assert client.api_key == "k-test"
     assert client.base_url == "https://example.test/v1"
     assert client.model == "m-test"
+    assert client.timeout == 120
 
 
 def _verifier_chat_factory(verifier_reply):
