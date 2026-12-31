@@ -91,6 +91,8 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ## 人类可读仪表盘（Web）
 
+- 「系统效果」评分卡（`/api/overview` 的 `effect`）：找得到 25% · 答得对 35% · 不乱说 20% · 换个说法 20% 的加权 0-100；自动学习/纠错未计入并标未验证。
+
 - `python3 -m sisyphus.server.webapp --port 8765` → `http://127.0.0.1:8765/`（零依赖 stdlib HTTP 服务，只绑定 127.0.0.1）。
 - 页面：概览（记忆/归档/候选/快照/评测）、记忆搜索与详情、候选审核（通过写入/拒绝）、原始会话搜索、评测结果。
 - MCP（stdio）面向模型，Web 页面面向人，两者读写同一批 `~/.omo/` 文件。

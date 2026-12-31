@@ -60,6 +60,7 @@ def test_webapp_endpoints(tmp_path):
         assert overview["memories"]["total"] >= 1
         assert overview["archive"]["turns"] == 1
         assert overview["candidates"]["total"] == 1
+        assert "effect" in overview
         assert overview["evals"][0]["file"] == "e.json"
         assert "mtime" in overview["evals"][0]
         graph = _get(port, "/api/graph")
@@ -89,3 +90,25 @@ def test_webapp_promote_candidate(tmp_path):
         assert any(m["title"] == "候选记忆" for m in memories)
     finally:
         server.shutdown(); server.server_close()
+
+
+def test_effect_score_computation(tmp_path):
+    from sisyphus.server.webapp import State
+    repo = tmp_path / "repo"
+    evals = repo / "evals"
+    evals.mkdir(parents=True)
+    files = {
+        "public_results_longmemeval_s_500.json": {"summary": {"hit_at_k": 0.9}},
+        "e2e_lme_s_fact60_passage_mw_nv.json": {"summary": {"fact_accuracy": 0.6}},
+        "e2e_lme_s_abs30_nv.json": {"summary": {"abstention_accuracy": 1.0}},
+        "public_results_locomo_1986.json": {"summary": {"hit_at_k": 0.5}},
+    }
+    for name, data in files.items():
+        (evals / name).write_text(json.dumps(data), encoding="utf-8")
+    mem = tmp_path / "memory"
+    MemoryStore(base_path=mem).create(title="t", type="lesson", content="c")
+    state = State(mem, tmp_path / "sessions", tmp_path / "cands", repo)
+    effect = state.effect()
+    assert len(effect["dimensions"]) == 4
+    assert effect["score"] == 73.5
+    assert effect["grade"] == "中上"

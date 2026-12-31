@@ -145,6 +145,66 @@ class State:
             "candidates": {"total": len(candidates), "by_status": by_status},
             "snapshots": _snapshot_count(self.memory_dir),
             "evals": _load_evals(self.repo_root),
+            "effect": self.effect(),
+        }
+
+
+    def effect(self) -> Dict[str, Any]:
+        """Plain-language effect scorecard derived from the latest eval results."""
+        evals = {e["file"]: e.get("summary") or {} for e in _load_evals(self.repo_root)}
+
+        def val(name, *keys):
+            summary = evals.get(name) or {}
+            for key in keys:
+                v = summary.get(key)
+                if isinstance(v, (int, float)):
+                    return float(v)
+            return None
+
+        specs = [
+            ("retrieval", "找得到", "LongMemEval S 500 题：正确证据 session 进 Top-5 的比例",
+             "public_results_longmemeval_s_500.json", ("hit_at_k",), 0.25, 0.90),
+            ("answer", "答得对", "端到端 60 题：根据检索上下文回答，官方 judge 判定的正确率",
+             "e2e_lme_s_fact60_passage_mw_nv.json", ("fact_accuracy",), 0.35, 0.70),
+            ("abstain", "不乱说", "30 道弃答题：正确回答“未提及”的比例",
+             "e2e_lme_s_abs30_nv.json", ("abstention_accuracy",), 0.20, 0.95),
+            ("paraphrase", "换个说法也能找到", "LoCoMo 1,986 题改写提问：证据轮次进 Top-5 的比例",
+             "public_results_locomo_1986.json", ("hit_at_k",), 0.20, 0.70),
+        ]
+        dims = []
+        weighted = 0.0
+        weight_sum = 0.0
+        for key, label, hint, filename, keys, weight, target in specs:
+            value = val(filename, *keys)
+            if value is None:
+                continue
+            pct = round(value * 100, 1)
+            status = "good" if pct >= 80 else ("ok" if pct >= 60 else "bad")
+            dims.append({
+                "key": key, "label": label, "hint": hint, "value": pct,
+                "target": round(target * 100), "status": status, "weight": weight, "file": filename,
+            })
+            weighted += pct * weight
+            weight_sum += weight
+        score = round(weighted / weight_sum, 1) if weight_sum else None
+        if score is None:
+            grade = "未评测"
+        elif score >= 80:
+            grade = "强"
+        elif score >= 65:
+            grade = "中上"
+        elif score >= 50:
+            grade = "中等"
+        else:
+            grade = "起步"
+        return {
+            "score": score,
+            "grade": grade,
+            "dimensions": dims,
+            "untested": [
+                {"label": "自动学习", "hint": "候选层 + 验证门已实现；真实会话上尚未产出经过验证的候选"},
+                {"label": "自我纠错", "hint": "supersede / TTL / 快照已实现；尚未在真实冲突上自动演练"},
+            ],
         }
 
     def memories(self, query: str = "", type_filter: str = "") -> List[Dict[str, Any]]:
@@ -365,6 +425,21 @@ body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSyst
 .topbar h1{font-size:17px;font-weight:650}
 .topbar p{font-size:12px;color:var(--muted);margin-top:2px}
 .content{padding:20px 24px 60px;max-width:1180px}
+.effect-top{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.effect-ring{width:140px;height:140px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.effect-inner{width:108px;height:108px;border-radius:50%;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.effect-inner .num{font-size:30px;font-weight:700;line-height:1}
+.effect-inner .lbl{font-size:11px;color:var(--muted);margin-top:4px}
+.effect-dims{flex:1;min-width:260px;display:flex;flex-direction:column;gap:10px}
+.dim-head{display:flex;justify-content:space-between;font-size:12px;gap:8px}
+.dim-label{font-weight:550}
+.dim-val{color:var(--muted);white-space:nowrap}
+.dim-track{height:7px;border-radius:4px;background:var(--panel2);overflow:hidden;margin-top:3px;position:relative}
+.dim-fill{height:100%;border-radius:4px}
+.dim-target{position:absolute;top:-2px;bottom:-2px;width:2px;background:rgba(255,255,255,.35)}
+.dim-hint{font-size:11px;color:var(--muted);margin-top:2px}
+.effect-note{font-size:11.5px;color:var(--muted);margin-top:10px}
+.effect-untested{margin-top:8px;font-size:11.5px;color:var(--muted)}
 .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
 .kpi-label{font-size:11.5px;color:var(--muted)}
@@ -648,7 +723,7 @@ async function loadOverview() {
   const pending = bs.pending || 0, conflict = bs.conflict || 0;
   const badge = $("#cand-badge");
   if (pending + conflict > 0) { badge.textContent = pending + conflict; badge.classList.remove("hidden"); } else { badge.classList.add("hidden"); }
-  let html = '<div class="kpi-row">' +
+  let html = renderEffect(o.effect) + '<div class="kpi-row">' +
     kpi("总记忆", c.total, c.raw + " raw · " + c.refined + " refined") +
     kpi("活跃记忆", c.active, "status = active", "ok") +
     kpi("会话归档", a.turns, a.days + " 个日期文件") +
@@ -830,7 +905,7 @@ async function runArchiveSearch() {
 
 async function loadEvalsPage() {
   const o = await ensureOverview();
-  $("#content").innerHTML = trendChart(o.evals || []) + renderEvalPanels(o.evals || []);
+  $("#content").innerHTML = renderEffect(o.effect) + trendChart(o.evals || []) + renderEvalPanels(o.evals || []);
 }
 function renderEvalPanels(evals) {
   if (!evals.length) return '<div class="empty">还没有评测结果文件（evals/*.json）</div>';
@@ -851,6 +926,29 @@ function renderEvalPanels(evals) {
     }
     return '<div class="eval-panel"><h3>' + esc(EVAL_LABELS[e.file] || e.file) + '</h3><div class="metric-grid">' + metrics + '</div>' + byType + '</div>';
   }).join("");
+}
+
+
+function renderEffect(effect) {
+  if (!effect) return "";
+  const dims = effect.dimensions || [];
+  const colors = {good: "var(--green)", ok: "var(--amber)", bad: "var(--red)"};
+  const dimHtml = dims.map(d =>
+    '<div class="dim"><div class="dim-head"><span class="dim-label">' + esc(d.label) +
+    ' <span class="badge" style="margin-left:4px">权重 ' + Math.round((d.weight || 0) * 100) + '%</span></span>' +
+    '<span class="dim-val" style="color:' + (colors[d.status] || "var(--fg)") + '">' + esc(d.value) + '% / 目标 ' + esc(d.target) + '%</span></div>' +
+    '<div class="dim-track"><div class="dim-fill" style="width:' + Math.max(0, Math.min(100, d.value)) + '%;background:' + (colors[d.status] || "var(--accent)") + '"></div>' +
+    '<div class="dim-target" style="left:' + Math.min(100, d.target) + '%" title="目标 ' + esc(d.target) + '%"></div></div>' +
+    '<div class="dim-hint">' + esc(d.hint) + '</div></div>').join("");
+  const score = effect.score == null ? "—" : effect.score;
+  const pct = effect.score == null ? 0 : effect.score;
+  const ring = "conic-gradient(var(--accent) 0% " + pct + "%, #222a38 " + pct + "% 100%)";
+  const untested = (effect.untested || []).map(u => '<span class="badge amber" title="' + esc(u.hint) + '">' + esc(u.label) + '：未验证</span>').join(" ");
+  return '<div class="panel"><div class="panel-head"><h3>系统效果（当前）</h3><span class="muted" style="font-size:11px">已测 4 项加权；目标为建议门槛</span></div>' +
+    '<div class="effect-top"><div class="effect-ring" style="background:' + ring + '"><div class="effect-inner"><span class="num">' + esc(score) + '</span><span class="lbl">/100 · ' + esc(effect.grade) + '</span></div></div>' +
+    '<div class="effect-dims">' + (dimHtml || '<div class="empty">还没有可用的评测结果</div>') + '</div></div>' +
+    '<div class="effect-note">找得到 25% · 答得对 35% · 不乱说 20% · 换个说法 20%；自动学习 / 纠错未计入（还没有真实数据验证）</div>' +
+    '<div class="effect-untested">' + untested + '</div></div>';
 }
 
 function trendLabel(file) {
