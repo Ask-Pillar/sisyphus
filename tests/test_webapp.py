@@ -2,6 +2,7 @@
 
 import json
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -135,5 +136,25 @@ def test_webapp_supersede_candidate(tmp_path):
         assert result["ok"] and result["superseded"] == old_id
         old = _get(port, "/api/memory/" + old_id)
         assert old["status"] == "superseded"
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_webapp_returns_json_500_on_unexpected_error(tmp_path, monkeypatch):
+    import sisyphus.server.webapp as webapp
+    server, port = _start(tmp_path)
+    try:
+        def boom(*args, **kwargs):
+            raise RuntimeError("boom")
+        monkeypatch.setattr(webapp, "promote_candidate", boom)
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/candidates/cand_1/promote",
+                                     data=b"{}", method="POST")
+        try:
+            urllib.request.urlopen(req, timeout=5)
+            assert False, "expected HTTPError"
+        except urllib.error.HTTPError as e:
+            data = json.loads(e.read())
+            assert e.code == 500
+            assert data["ok"] is False and "boom" in data["error"]
     finally:
         server.shutdown(); server.server_close()

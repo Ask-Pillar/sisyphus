@@ -379,7 +379,7 @@ def make_handler(state: State):
         def _json(self, payload: Any, status: int = 200):
             self._send(status, _json_bytes(payload))
 
-        def do_GET(self):  # noqa: N802
+        def _get(self):
             url = urlparse(self.path)
             path = url.path
             query = parse_qs(url.query)
@@ -417,7 +417,7 @@ def make_handler(state: State):
                 return self._json({"session_id": sid, "turns": turns})
             return self._json({"error": "not found"}, 404)
 
-        def do_POST(self):  # noqa: N802
+        def _post(self):
             url = urlparse(self.path)
             path = url.path
             length = int(self.headers.get("Content-Length", "0") or 0)
@@ -442,6 +442,22 @@ def make_handler(state: State):
                 result = promote_candidate(candidate_id, state.store, directory=state.candidates_dir)
                 return self._json(result, 200 if result.get("ok") else 409)
             return self._json({"error": "not found"}, 404)
+
+        def do_GET(self):  # noqa: N802
+            try:
+                return self._get()
+            except Exception as exc:
+                import traceback
+                traceback.print_exc()
+                self._json({"ok": False, "error": str(exc)}, 500)
+
+        def do_POST(self):  # noqa: N802
+            try:
+                return self._post()
+            except Exception as exc:
+                import traceback
+                traceback.print_exc()
+                self._json({"ok": False, "error": str(exc)}, 500)
 
     return Handler
 
