@@ -125,20 +125,33 @@ class LLM:
             "max_tokens": max_tokens or self.max_tokens,
         })
         t0 = time.perf_counter()
-        proc = subprocess.run(
-            ["curl", "-sS", "-m", str(self.timeout), "-X", "POST",
-             f"{self.base_url}/chat/completions",
-             "-H", "Content-Type: application/json",
-             "-H", f"Authorization: Bearer {self.api_key}",
-             "--data-binary", "@-"],
-            input=payload, capture_output=True, text=True,
-        )
+        data = None
+        for attempt in range(1, 6):
+            proc = subprocess.run(
+                ["curl", "-sS", "-m", str(self.timeout), "-X", "POST",
+                 f"{self.base_url}/chat/completions",
+                 "-H", "Content-Type: application/json",
+                 "-H", f"Authorization: Bearer {self.api_key}",
+                 "--data-binary", "@-"],
+                input=payload, capture_output=True, text=True,
+            )
+            if proc.returncode != 0:
+                if attempt < 5:
+                    time.sleep(5 * attempt)
+                    continue
+                raise RuntimeError(f"curl failed: {proc.stderr.strip()[:200]}")
+            data = json.loads(proc.stdout)
+            if "choices" in data:
+                break
+            err = str(data)
+            retryable = ("429" in err) or ("Too Many Requests" in err) or ("rate" in err.lower())
+            if retryable and attempt < 5:
+                time.sleep(10 * attempt)
+                continue
+            raise RuntimeError(f"LLM error: {err[:300]}")
         elapsed = time.perf_counter() - t0
-        if proc.returncode != 0:
-            raise RuntimeError(f"curl failed: {proc.stderr.strip()[:200]}")
-        data = json.loads(proc.stdout)
-        if "choices" not in data:
-            raise RuntimeError(f"LLM error: {str(data)[:300]}")
+        if data is None or "choices" not in data:
+            raise RuntimeError("LLM error: no response")
         choice = data["choices"][0]["message"]
         content = choice.get("content") or ""
         return {
