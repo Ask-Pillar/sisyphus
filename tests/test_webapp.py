@@ -107,8 +107,8 @@ def test_effect_score_computation(tmp_path):
     evals.mkdir(parents=True)
     files = {
         "public_results_longmemeval_s_500.json": {"summary": {"hit_at_k": 0.9}},
-        "e2e_lme_s_fact60_passage_mw_nv.json": {"summary": {"fact_accuracy": 0.6}},
-        "e2e_lme_s_abs30_nv.json": {"summary": {"abstention_accuracy": 1.0}},
+        "e2e_lme_s_fact60_adaptive_v1prompt.json": {"summary": {"fact_accuracy": 0.6}},
+        "e2e_lme_s_abs30_adaptive_v1prompt.json": {"summary": {"abstention_accuracy": 1.0}},
         "public_results_locomo_1986.json": {"summary": {"hit_at_k": 0.5}},
     }
     for name, data in files.items():

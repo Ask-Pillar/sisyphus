@@ -62,14 +62,13 @@ def test_select_cases_keeps_abs_separate():
     assert sum(1 for x in picked if "_abs" not in x["question_id"]) == 5
 
 
-def test_answer_prompt_encourages_combining_and_computation():
+def test_answer_prompt_stays_conservative():
     import sys
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "evals"))
     from e2e_qa import build_answer_messages
     msgs = build_answer_messages("What is the average age?", "a: 20\nb: 30", "2026-01-01")
     system = msgs[0]["content"]
-    assert "Combine facts across excerpts" in system
-    assert "arithmetic" in system
+    assert "using ONLY the provided memory excerpts" in system
     assert "not mentioned in the memory" in system
     assert "2026-01-01" in msgs[1]["content"]
 
@@ -83,3 +82,19 @@ def test_should_use_extended_heuristics():
     assert should_use_extended("Which event happened first?")
     assert not should_use_extended("At which university did I present a poster?")
     assert not should_use_extended("How many engineers do I lead?")
+
+
+def test_summary_counts_adaptive_extended_cases():
+    import sys
+    from pathlib import Path as _P
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "evals"))
+    from e2e_qa import summarize
+    rows = [
+        {"abstention": False, "judge_label": True, "category": "multi-session", "retrieval_hit": True,
+         "context_chars": 100, "answer_latency_ms": 10, "adaptive_extended": True},
+        {"abstention": False, "judge_label": False, "category": "temporal-reasoning", "retrieval_hit": False,
+         "context_chars": 50, "answer_latency_ms": 5, "adaptive_extended": False},
+    ]
+    s = summarize(rows, 5, False)
+    assert s["adaptive_extended_cases"] == 1
+    assert s["fact_accuracy"] == 0.5

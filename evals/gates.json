@@ -2,35 +2,53 @@
   "private": {
     "file": "baseline-results.json",
     "metrics": {
-      "hit_at_k": {"min": 0.94},
-      "mrr": {"min": 0.84},
-      "abstain_accuracy": {"min": 0.98}
+      "hit_at_k": {
+        "min": 0.94
+      },
+      "mrr": {
+        "min": 0.84
+      },
+      "abstain_accuracy": {
+        "min": 0.98
+      }
     }
   },
   "longmemeval_s": {
     "file": "public_results_longmemeval_s_500.json",
     "metrics": {
-      "hit_at_k": {"min": 0.96},
-      "mrr": {"min": 0.90}
+      "hit_at_k": {
+        "min": 0.96
+      },
+      "mrr": {
+        "min": 0.9
+      }
     }
   },
   "locomo": {
     "file": "public_results_locomo_1986.json",
     "metrics": {
-      "hit_at_k": {"min": 0.52},
-      "mrr": {"min": 0.39}
+      "hit_at_k": {
+        "min": 0.52
+      },
+      "mrr": {
+        "min": 0.39
+      }
     }
   },
   "e2e_lme_s_fact": {
-    "file": "e2e_lme_s_fact60_passage_mw_nv.json",
+    "file": "e2e_lme_s_fact60_adaptive_v1prompt.json",
     "metrics": {
-      "fact_accuracy": {"min": 0.60}
+      "fact_accuracy": {
+        "min": 0.6
+      }
     }
   },
   "e2e_lme_s_abstention": {
-    "file": "e2e_lme_s_abs30_nv.json",
+    "file": "e2e_lme_s_abs30_adaptive_v1prompt.json",
     "metrics": {
-      "abstention_accuracy": {"min": 0.90}
+      "abstention_accuracy": {
+        "min": 0.9
+      }
     }
   }
 }

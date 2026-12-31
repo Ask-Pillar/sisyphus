@@ -181,12 +181,7 @@ def build_answer_messages(question: str, context: str, question_date: str = "") 
     date_line = f"\nCurrent date: {question_date}" if question_date else ""
     system = (
         "You answer questions about a user using ONLY the provided memory excerpts. "
-        "The excerpts may be partial, and information may be spread across several excerpts. "
-        "Combine facts across excerpts and perform simple reasoning or arithmetic "
-        "(averages, totals, counts, ordering, comparisons) when the question asks for it; "
-        "the final answer does not need to appear verbatim. "
-        "When information changed over time, prefer the most recent excerpt unless the question asks about an earlier point. "
-        "If the excerpts truly contain no relevant information for the question, say "
+        "If the excerpts do not contain enough information, say "
         "\"The information is not mentioned in the memory.\" Do not guess or use outside knowledge. "
         "Answer concisely."
     )
@@ -427,6 +422,7 @@ def summarize(rows: List[Dict[str, Any]], top_k: int, no_retrieval: bool) -> Dic
         "abstention_retrieval_hit_at_k": round(sum(1 for r in abs_rows if r.get("retrieval_hit")) / len(abs_rows), 4) if abs_rows else None,
         "top_k": top_k,
         "no_retrieval": no_retrieval,
+        "adaptive_extended_cases": sum(1 for r in rows if r.get("adaptive_extended")),
         "avg_context_chars": round(sum(r.get("context_chars", 0) for r in rows) / len(rows), 1) if rows else 0.0,
         "avg_answer_latency_ms": round(sum(r.get("answer_latency_ms", 0) for r in rows) / len(rows), 1) if rows else 0.0,
         "prompt_tokens_total": usage_in,
@@ -457,7 +453,8 @@ def main():
     ap.add_argument("--context-mode", choices=["passage", "head"], default="passage")
     ap.add_argument("--context-chars", type=int, default=6000)
     ap.add_argument("--only-failed-from", default="", help="rerun only ids with judge_label=false in this result JSON")
-    ap.add_argument("--adaptive", action="store_true", help="use top_k=10/12k only for aggregation/comparison/preference questions")
+    ap.add_argument("--adaptive", action="store_true", default=True, help="use top_k=10/12k only for aggregation/comparison/preference questions (default on)")
+    ap.add_argument("--no-adaptive", action="store_true", help="disable adaptive extended context")
     args = ap.parse_args()
 
     if args.backend == "opencode":
@@ -475,7 +472,7 @@ def main():
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
     result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume,
                  args.max_abs, args.only_abs, args.context_mode, args.context_chars, args.only_failed_from,
-                 args.adaptive)
+                 args.adaptive and not args.no_adaptive)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 

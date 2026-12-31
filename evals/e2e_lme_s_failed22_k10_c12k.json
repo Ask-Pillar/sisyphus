@@ -1,0 +1,862 @@
+{
+  "summary": {
+    "cases": 22,
+    "fact_cases": 22,
+    "abstention_cases": 0,
+    "accuracy": 0.1818,
+    "fact_accuracy": 0.1818,
+    "abstention_accuracy": null,
+    "by_type": {
+      "knowledge-update": {
+        "n": 3,
+        "acc": 0.3333
+      },
+      "multi-session": {
+        "n": 10,
+        "acc": 0.2
+      },
+      "single-session-assistant": {
+        "n": 2,
+        "acc": 0.0
+      },
+      "single-session-preference": {
+        "n": 2,
+        "acc": 0.0
+      },
+      "single-session-user": {
+        "n": 1,
+        "acc": 0.0
+      },
+      "temporal-reasoning": {
+        "n": 4,
+        "acc": 0.25
+      }
+    },
+    "retrieval_hit_at_k": 1.0,
+    "fact_retrieval_hit_at_k": 1.0,
+    "abstention_retrieval_hit_at_k": null,
+    "top_k": 10,
+    "no_retrieval": false,
+    "avg_context_chars": 10419.9,
+    "avg_answer_latency_ms": 15604.0,
+    "prompt_tokens_total": 57766,
+    "completion_tokens_total": 14832
+  },
+  "rows": [
+    {
+      "id": "d01c6aa8",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "How old was I when I moved to the United States?",
+      "gold": "27",
+      "context_chars": 9692,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_991d55e5_1",
+        "answer_991d55e5_2",
+        "2adf224b_2",
+        "64460e9d_1",
+        "fc9a62c0_1",
+        "sharegpt_xd1G5uV_0",
+        "f2fa97f5_1",
+        "a68ad96e_1",
+        "7d1f5395",
+        "6ebd9e18_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts indicate you've been living in the United States for five years as of May 2023, but they do not state your age at the time you moved.",
+      "answer_usage": {
+        "prompt_tokens": 2514,
+        "completion_tokens": 760,
+        "total_tokens": 3274,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 711
+        }
+      },
+      "answer_latency_ms": 6266.3,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 21100.0
+    },
+    {
+      "id": "a2f3aa27",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How many followers do I have on Instagram now?",
+      "gold": 1300,
+      "context_chars": 10218,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_5126c02d_1",
+        "answer_5126c02d_2",
+        "b65f51fb_5",
+        "ultrachat_475462",
+        "2fa50779_2",
+        "a8028ce7_2",
+        "57bf4122_1",
+        "104055de",
+        "61d3fec4_4",
+        "1d015773_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The most recent excerpt (from May 25, 2023) only says you thought you were \"close to 1300\" but hadn't checked your current follower count at that time.",
+      "answer_usage": {
+        "prompt_tokens": 2569,
+        "completion_tokens": 359,
+        "total_tokens": 2928,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 304
+        }
+      },
+      "answer_latency_ms": 3082.9,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1964.9
+    },
+    {
+      "id": "gpt4_d12ceb0e",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the average age of me, my parents, and my grandparents?",
+      "gold": "59.6",
+      "context_chars": 10187,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_2504635e_2",
+        "73f4798f",
+        "answer_2504635e_1",
+        "2fe5510e_3",
+        "2f23dd1a",
+        "answer_2504635e_3",
+        "ultrachat_55863",
+        "sharegpt_dxirwR4_25",
+        "f0c6ddb9_2",
+        "e4adef2a"
+      ],
+      "answer": "Based on the memory excerpts, the ages mentioned are:\n- You: 32 years old (turned 32 on February 12th)\n- Your mom: 55 years old\n- Your dad: 58 years old\n- Your grandma: 75 years old\n- Your grandpa: 78 years old\n\nAverage age = (32 + 55 + 58 + 75 + 78) ÷ 5 = 298 ÷ 5 = **59.6 years**",
+      "answer_usage": {
+        "prompt_tokens": 2686,
+        "completion_tokens": 428,
+        "total_tokens": 3114,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 306
+        }
+      },
+      "answer_latency_ms": 3095.2,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1677.9
+    },
+    {
+      "id": "gpt4_7abb270c",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "What is the order of the six museums I visited from earliest to latest?",
+      "gold": "Science Museum, Museum of Contemporary Art, Metropolitan Museum of Art, Museum of History, Modern Art Museum, Natural History Museum",
+      "context_chars": 10629,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_7093d898_1",
+        "answer_7093d898_6",
+        "5808284e",
+        "answer_7093d898_5",
+        "ultrachat_544684",
+        "answer_7093d898_2",
+        "ultrachat_560932",
+        "39948bcf_4",
+        "ultrachat_41971",
+        "sharegpt_W6t3Ck0_0"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts reference several museums (Metropolitan Museum of Art, Modern Art Museum, Brooklyn Museum, RAF Museum London, Prado Museum, Reina Sofia",
+      "answer_usage": {
+        "prompt_tokens": 2529,
+        "completion_tokens": 2048,
+        "total_tokens": 4577,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2008
+        }
+      },
+      "answer_latency_ms": 15352.9,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1640.2
+    },
+    {
+      "id": "8cf4d046",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the average GPA of my undergraduate and graduate studies?",
+      "gold": "3.83",
+      "context_chars": 11004,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e2278b24_2",
+        "sharegpt_WjpyexI_15",
+        "answer_e2278b24_1",
+        "747a3288_1",
+        "6c6c8df7",
+        "sharegpt_wmLWMpg_0",
+        "406a57d7_1",
+        "7a5c32b0_3",
+        "918187b7_2",
+        "c9489af0_2"
+      ],
+      "answer": "Based on the memory excerpts, only your graduate GPA is mentioned numerically:\n\n- **Graduate (Master's in Data Science, University of Illinois at Urbana-Champaign)**: 3.8 out of 4.0\n\nYour undergraduate studies at the University of Mumbai are noted as \"First-Class distinction,\" but no numeric GPA on a 4.0 scale is provided in the excerpts. Since the undergraduate GPA isn't available in a comparable format, an average of the two cannot be calculated from the given information.",
+      "answer_usage": {
+        "prompt_tokens": 2817,
+        "completion_tokens": 630,
+        "total_tokens": 3447,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 516
+        }
+      },
+      "answer_latency_ms": 16578.4,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 11982.0
+    },
+    {
+      "id": "ceb54acb",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "In our previous chat, you suggested 'sexual compulsions' and a few other options for alternative terms for certain behaviors. Can you remind me what the other four options were?",
+      "gold": "I suggested 'sexual fixations', 'problematic sexual behaviors', 'sexual impulsivity', and 'compulsive sexuality'.",
+      "context_chars": 9870,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_cGdjmYo_0",
+        "511bdbe3_2",
+        "f6fd00cf",
+        "sharegpt_5XGtDkz_0",
+        "7aa2a9af_2",
+        "de293134_1",
+        "63b72857",
+        "44202c74_2",
+        "ultrachat_150417",
+        "a1cbe83a"
+      ],
+      "answer": "Based on the memory excerpt from May 27, 2023, after suggesting \"sexual compulsions,\" I provided **three** additional alternatives (not four):\n\n1. **Sexual fixations** – implies a strong preoccupation with sexual thoughts or behaviors that may interfere with other areas of life.  \n2. **Problematic sexual behaviors** – a straightforward phrase describing behaviors that cause problems or difficulties.  \n3. **Sexual impulsivity** – emphasizes the impulsive/compulsive nature of certain sexual behaviors and the difficulty controlling them.\n\nSo, including \"sexual compulsions,\" there were **four total terms** suggested. The excerpt does not list a fourth alternative beyond those three.",
+      "answer_usage": {
+        "prompt_tokens": 2516,
+        "completion_tokens": 590,
+        "total_tokens": 3106,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 445
+        }
+      },
+      "answer_latency_ms": 6835.1,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 32668.0
+    },
+    {
+      "id": "c4a1ceb8",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many different types of citrus fruits have I used in my cocktail recipes?",
+      "gold": 3,
+      "context_chars": 10441,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_56d02cab_4",
+        "answer_56d02cab_3",
+        "answer_56d02cab_1",
+        "answer_56d02cab_2",
+        "ba9f938b_2",
+        "40c77045",
+        "cef33b28_1",
+        "sharegpt_ST22P5t_0",
+        "44ba5b71_1",
+        "c6c987b7"
+      ],
+      "answer": "Based on the memory excerpts, you've used **3 different types of citrus fruits** in your cocktail recipes:\n\n1. **Orange** - orange peels for homemade orange bitters, orange bitters in Whiskey Sour recipes, orange liqueur in the Orange Blossom Special, orange slice garnish, and the \"Orange You Glad It's a Whiskey Sour\" recipe\n2. **Lime** - lime juice in your Cucumber Gimlet\n3. **Lemon** - lemon juice in the Orange Blossom Special cocktail\n\nThe Sangria mention refers to \"citrus slices\" generally but doesn't specify which citrus fruits.",
+      "answer_usage": {
+        "prompt_tokens": 2674,
+        "completion_tokens": 775,
+        "total_tokens": 3449,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 636
+        }
+      },
+      "answer_latency_ms": 15896.6,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 32770.8
+    },
+    {
+      "id": "a4996e51",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many hours do I work in a typical week during peak campaign seasons?",
+      "gold": "50",
+      "context_chars": 10948,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_feb5f98a_2",
+        "answer_feb5f98a_1",
+        "252715f8_3",
+        "sharegpt_KjF70Iy_0",
+        "c1dac02f",
+        "e9fba4f8",
+        "082b7e52_2",
+        "ultrachat_162074",
+        "ef0341d4_2",
+        "ultrachat_506025"
+      ],
+      "answer": "Based on the memory excerpts, you typically work **40 hours a week**, but during busier weeks (which may correspond to peak campaign seasons), your hours can go **up to 45 hours or so**.",
+      "answer_usage": {
+        "prompt_tokens": 2837,
+        "completion_tokens": 400,
+        "total_tokens": 3237,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 352
+        }
+      },
+      "answer_latency_ms": 4678.3,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1345.8
+    },
+    {
+      "id": "gpt4_731e37d7",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How much total money did I spend on attending workshops in the last four months?",
+      "gold": "$720",
+      "context_chars": 10425,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_826d51da_1",
+        "answer_826d51da_3",
+        "answer_826d51da_4",
+        "5365840b_2",
+        "sharegpt_Rwql31f_62",
+        "07820595_1",
+        "7e4aa7c2_1",
+        "sharegpt_vonEwUo_17",
+        "c5b6d7b1",
+        "267a912c"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2587,
+        "completion_tokens": 367,
+        "total_tokens": 2954,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 356
+        }
+      },
+      "answer_latency_ms": 2959.2,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1328.8
+    },
+    {
+      "id": "a11281a2",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What was the approximate increase in Instagram followers I experienced in two weeks?",
+      "gold": "100",
+      "context_chars": 10507,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_c69ee1f9_2",
+        "answer_c69ee1f9_1",
+        "bb2180e9_3",
+        "ultrachat_55839",
+        "28209b6a_5",
+        "60f10fd3",
+        "d95e64a7_4",
+        "ca9b5aa6_2",
+        "9126833b",
+        "sharegpt_u3MVGYG_3"
+      ],
+      "answer": "The memory excerpts mention that you had \"around 350 followers\" after two weeks of posting regularly, but they do not state how many followers you started with at the beginning of those two weeks. Therefore, the approximate increase in followers over that two‑week period is not specified in the provided memory.",
+      "answer_usage": {
+        "prompt_tokens": 2598,
+        "completion_tokens": 544,
+        "total_tokens": 3142,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 478
+        }
+      },
+      "answer_latency_ms": 15488.2,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1742.3
+    },
+    {
+      "id": "85fa3a3f",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "What is the total cost of the new food bowl, measuring cup, dental chews, and flea and tick collar I got for Max?",
+      "gold": "$50",
+      "context_chars": 10910,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_dcb18b9b_2",
+        "answer_dcb18b9b_1",
+        "93ff2f73",
+        "8f707521_1",
+        "0d66562c_1",
+        "71110dbd_1",
+        "e3a5daae",
+        "b7fd3b48",
+        "c6c06e6e",
+        "sharegpt_QsVGAZ0_0"
+      ],
+      "answer": "The memory excerpts mention the following costs for Max's items:\n- Stainless steel food bowl: $15\n- Measuring cup: $5\n- Dental chews: $10 per pack (purchased monthly)\n\nHowever, there is **no mention of a flea and tick collar** or its cost in the provided memory excerpts. Therefore, the total cost for all four items cannot be calculated.",
+      "answer_usage": {
+        "prompt_tokens": 2788,
+        "completion_tokens": 765,
+        "total_tokens": 3553,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 674
+        }
+      },
+      "answer_latency_ms": 6010.5,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 35777.2
+    },
+    {
+      "id": "7024f17c",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many hours of jogging and yoga did I do last week?",
+      "gold": "0.5 hours",
+      "context_chars": 10632,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_a21f3697_2",
+        "answer_a21f3697_1",
+        "answer_a21f3697_3",
+        "sharegpt_rshCiS5_1",
+        "d7281662_2",
+        "f8476198",
+        "3c12ff0c",
+        "4f838497_3",
+        "8c652eb0_1",
+        "dcb68250_3"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2779,
+        "completion_tokens": 446,
+        "total_tokens": 3225,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 435
+        }
+      },
+      "answer_latency_ms": 3872.5,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 13707.9
+    },
+    {
+      "id": "gpt4_68e94287",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "Which event happened first, my participation in the #PlankChallenge or my post about vegan chili recipe?",
+      "gold": "You posted a recipe for vegan chili on Instagram using the hashtag #FoodieAdventures first.",
+      "context_chars": 10910,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_9793daa3_2",
+        "50f136f2_3",
+        "74bcc8f4_1",
+        "sharegpt_XzAEFL4_0",
+        "dadd6379_1",
+        "answer_9793daa3_1",
+        "ultrachat_209526",
+        "64460e9d_1",
+        "sharegpt_KR0Tcd0_0",
+        "ultrachat_297774"
+      ],
+      "answer": "The post about the vegan chili recipe happened first. It was shared \"yesterday\" relative to March 10, 2023 (so around March 9), while the #PlankChallenge participation occurred \"today\" on March 15, 2023.",
+      "answer_usage": {
+        "prompt_tokens": 2736,
+        "completion_tokens": 429,
+        "total_tokens": 3165,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 366
+        }
+      },
+      "answer_latency_ms": 35312.5,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1818.2
+    },
+    {
+      "id": "2ce6a0f2",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many different art-related events did I attend in the past month?",
+      "gold": 4,
+      "context_chars": 9702,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_901a6763_4",
+        "a1714d2c_2",
+        "answer_901a6763_2",
+        "answer_901a6763_1",
+        "ultrachat_36844",
+        "c1634164_2",
+        "74b0227e_1",
+        "ultrachat_355740",
+        "2cfb48f2_4",
+        "answer_901a6763_3"
+      ],
+      "answer": "Based on the memory excerpts, you attended **two** art-related events in the past month:\n1. A lecture on the evolution of street art (mentioned in one conversation)\n2. A guided tour at the History Museum on February 24th (mentioned in another conversation)",
+      "answer_usage": {
+        "prompt_tokens": 2466,
+        "completion_tokens": 938,
+        "total_tokens": 3404,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 878
+        }
+      },
+      "answer_latency_ms": 23557.3,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1448.0
+    },
+    {
+      "id": "afdc33df",
+      "category": "single-session-preference",
+      "abstention": false,
+      "query": "My kitchen's becoming a bit of a mess again. Any tips for keeping it clean?",
+      "gold": "The user would prefer responses that acknowledge and build upon their existing efforts to organize their kitchen, such as utilizing their new utensil holder to keep countertops clutter-free. They would also appreciate tips that address their concern for maintaining their granite surface, particularly around the sink area. Preferred responses would provide practical and actionable steps to maintain cleanliness, leveraging the user's current tools and setup. They might not prefer generic or vague suggestions that do not take into account their specific kitchen setup or concerns.",
+      "context_chars": 10836,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_8549e5e0",
+        "22f9f163_3",
+        "d03b6a05_3",
+        "ad8d9f0f",
+        "afa0c2e7_2",
+        "ultrachat_381452",
+        "d70b7418",
+        "d5128b51",
+        "b6558bfb",
+        "e58109ed_1"
+      ],
+      "answer": "Based on the memory excerpts, I can share the garbage disposal cleaning tips that were discussed:\n\n**Garbage Disposal Cleaning Tips:**\n- Clean regularly to prevent issues\n- Check for blockages in pipes or disposal if draining slowly\n- Ensure disposal is properly installed and aligned\n- Follow manufacturer's instructions and safety guidelines\n\nThe memory also shows you asked about organizing kitchen utensils and maximizing space in a utensil holder, but the response to that question isn't included in the excerpts.\n\nFor general kitchen cleaning tips beyond the garbage disposal, the information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2663,
+        "completion_tokens": 489,
+        "total_tokens": 3152,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 364
+        }
+      },
+      "answer_latency_ms": 36327.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 3104.4
+    },
+    {
+      "id": "54026fce",
+      "category": "single-session-preference",
+      "abstention": false,
+      "query": "I've been thinking about ways to stay connected with my colleagues. Any suggestions?",
+      "gold": "The user would prefer responses that acknowledge their desire for social interaction and collaboration while working remotely, utilizing their previous experiences with company initiatives and team collaborations. They might prefer suggestions of virtual team-building activities, regular check-ins, or joining interest-based groups within the company. The user may not prefer generic suggestions that do not take into account their specific work situation or previous attempts at staying connected with colleagues.",
+      "context_chars": 10859,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_f7b22c66",
+        "ba4db050_1",
+        "ultrachat_166270",
+        "518d26d3_6",
+        "fab585c2_1",
+        "ef2e4f61_1",
+        "670c49e6",
+        "ultrachat_201130",
+        "1fcb4134_3",
+        "6e92e417"
+      ],
+      "answer": "Based on the memory excerpts, one suggestion for staying connected with colleagues is to schedule a **virtual coffee break once a week** (e.g., via Zoom) to catch up and chat about non-work-related topics. This can help maintain team morale and connection, especially when working remotely. The key tips are to be genuine, open to feedback, and avoid being too pushy about the idea.",
+      "answer_usage": {
+        "prompt_tokens": 2633,
+        "completion_tokens": 426,
+        "total_tokens": 3059,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 343
+        }
+      },
+      "answer_latency_ms": 66437.2,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 5616.5
+    },
+    {
+      "id": "51a45a95",
+      "category": "single-session-user",
+      "abstention": false,
+      "query": "Where did I redeem a $5 coupon on coffee creamer?",
+      "gold": "Target",
+      "context_chars": 10028,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_d61669c7",
+        "98c198fb",
+        "217debf7",
+        "5c44d9fe_1",
+        "sharegpt_hChsWOp_128",
+        "07ba9acd_2",
+        "sharegpt_3vxz2Zr_0",
+        "8fa64936_1",
+        "ultrachat_282235",
+        "sharegpt_CyJ3dal_0"
+      ],
+      "answer": "Based on the memory excerpts, you mentioned redeeming a $5 coupon on coffee creamer last Sunday and that the coupon was in your email inbox, but the specific store or location where you redeemed it is not mentioned.",
+      "answer_usage": {
+        "prompt_tokens": 2618,
+        "completion_tokens": 297,
+        "total_tokens": 2915,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 246
+        }
+      },
+      "answer_latency_ms": 3137.3,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 3100.6
+    },
+    {
+      "id": "c18a7dc8",
+      "category": "multi-session",
+      "abstention": false,
+      "query": "How many years older am I than when I graduated from college?",
+      "gold": "7",
+      "context_chars": 9805,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "5022812c",
+        "9d5a389d",
+        "ultrachat_353377",
+        "sharegpt_YPC6Oll_18",
+        "37141183",
+        "ultrachat_463016",
+        "f716720c_3",
+        "answer_2e2085fa_1",
+        "4f52229e",
+        "ultrachat_473615"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2280,
+        "completion_tokens": 1164,
+        "total_tokens": 3444,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1153
+        }
+      },
+      "answer_latency_ms": 8495.0,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1419.1
+    },
+    {
+      "id": "8752c811",
+      "category": "single-session-assistant",
+      "abstention": false,
+      "query": "I remember you provided a list of 100 prompt parameters that I can specify to influence your output. Can you remind me what was the 27th parameter on that list?",
+      "gold": "The 27th parameter was 'Sound effects (e.g., ambient, diegetic, non-diegetic, etc.)'.",
+      "context_chars": 10853,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_sharegpt_6pWK9yx_0",
+        "d0a41222_1",
+        "sharegpt_Y6MteNX_0",
+        "5c6a5b7c_1",
+        "57ea5a94",
+        "56745369_2",
+        "06b5b860",
+        "ultrachat_160178",
+        "ultrachat_54567",
+        "9db30f1c_3"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpt shows only the first 6 parameters and the last 5 parameters (96-100), with the middle section (including the 27th parameter) replaced by \"...\".",
+      "answer_usage": {
+        "prompt_tokens": 2778,
+        "completion_tokens": 424,
+        "total_tokens": 3202,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 372
+        }
+      },
+      "answer_latency_ms": 13826.2,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 33385.3
+    },
+    {
+      "id": "e61a7584",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How long have I had my cat, Luna?",
+      "gold": "9 months",
+      "context_chars": 9681,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_f25c32f5_2",
+        "answer_f25c32f5_1",
+        "82159da4_1",
+        "sharegpt_o0MporM_0",
+        "51add7da_1",
+        "1fd16470_2",
+        "ultrachat_367590",
+        "sharegpt_XWqXdom_19",
+        "d02bcc9e_2",
+        "ultrachat_183954"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2470,
+        "completion_tokens": 563,
+        "total_tokens": 3033,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 552
+        }
+      },
+      "answer_latency_ms": 14533.8,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 11420.0
+    },
+    {
+      "id": "eac54add",
+      "category": "temporal-reasoning",
+      "abstention": false,
+      "query": "What was the significant buisiness milestone I mentioned four weeks ago?",
+      "gold": "I signed a contract with my first client.",
+      "context_chars": 10732,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "2ea6fda4_1",
+        "c3023a45_5",
+        "773aebbd_3",
+        "7966888b_2",
+        "7bb01253",
+        "28269633_2",
+        "sharegpt_5YtukCb_0",
+        "8f2e0a53_2",
+        "577da76d_2",
+        "answer_0d4d0348_2"
+      ],
+      "answer": "The information is not mentioned in the memory. The provided excerpts discuss personal topics (bathroom maintenance, board games, plants, productivity, shopping, film festival attendance) and a future plan about creating a lead magnet, but do not reference any significant business milestone from approximately four weeks before March 28, 2023.",
+      "answer_usage": {
+        "prompt_tokens": 2692,
+        "completion_tokens": 1241,
+        "total_tokens": 3933,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1170
+        }
+      },
+      "answer_latency_ms": 23332.3,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 13707.4
+    },
+    {
+      "id": "ed4ddc30",
+      "category": "knowledge-update",
+      "abstention": false,
+      "query": "How many dozen eggs do we currently have stocked up in our refrigerator?",
+      "gold": "20",
+      "context_chars": 10369,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_babbaccb_1",
+        "answer_babbaccb_2",
+        "d2f4a309",
+        "499652a0_3",
+        "8b726b64_1",
+        "ultrachat_238480",
+        "sharegpt_8hPKHyo_0",
+        "4ffa04a2_4",
+        "ultrachat_389067",
+        "5170dcc7_2"
+      ],
+      "answer": "Based on the conversation history, you mentioned having **20 dozen eggs** stocked up in the fridge during your discussion about making quiche. This appears to be the most recent count mentioned in the egg-related conversation.",
+      "answer_usage": {
+        "prompt_tokens": 2536,
+        "completion_tokens": 749,
+        "total_tokens": 3285,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 703
+        }
+      },
+      "answer_latency_ms": 18213.3,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 4301.6
+    }
+  ],
+  "dataset": "longmemeval_s"
+}

@@ -205,9 +205,9 @@ class State:
             ("retrieval", "找得到", "LongMemEval S 500 题：正确证据 session 进 Top-5 的比例",
              "public_results_longmemeval_s_500.json", ("hit_at_k",), 0.25, 0.90),
             ("answer", "答得对", "端到端 60 题：根据检索上下文回答，官方 judge 判定的正确率",
-             "e2e_lme_s_fact60_passage_mw_nv.json", ("fact_accuracy",), 0.35, 0.70),
+             "e2e_lme_s_fact60_adaptive_v1prompt.json", ("fact_accuracy",), 0.35, 0.70),
             ("abstain", "不乱说", "30 道弃答题：正确回答“未提及”的比例",
-             "e2e_lme_s_abs30_nv.json", ("abstention_accuracy",), 0.20, 0.95),
+             "e2e_lme_s_abs30_adaptive_v1prompt.json", ("abstention_accuracy",), 0.20, 0.95),
             ("paraphrase", "换个说法也能找到", "LoCoMo 1,986 题改写提问：证据轮次进 Top-5 的比例",
              "public_results_locomo_1986.json", ("hit_at_k",), 0.20, 0.70),
         ]
@@ -238,7 +238,7 @@ class State:
         else:
             grade = "起步"
         lme_rows = _eval_rows(self.repo_root, "public_results_longmemeval_s_500.json")
-        e2e_rows = _eval_rows(self.repo_root, "e2e_lme_s_fact60_passage_mw_nv.json")
+        e2e_rows = _eval_rows(self.repo_root, "e2e_lme_s_fact60_adaptive_v1prompt.json")
         retrieval_by_type = _eval_by_type(lme_rows, "hit")
         e2e_by_type = _eval_by_type(e2e_rows, "judge_label")
         radar = {
@@ -735,11 +735,13 @@ const EVAL_LABELS = {
   "e2e_lme_s_fact60_head_nv.json": "端到端 · head · NVIDIA (60)",
   "e2e_lme_s_fact60_passage_nv.json": "端到端 · passage 单窗口 (60)",
   "e2e_lme_s_fact60_passage_mw_nv.json": "端到端 · passage 多窗口 (60)",
+  "e2e_lme_s_fact60_adaptive_v1prompt.json": "端到端 · 自适应上下文 (60)",
+  "e2e_lme_s_abs30_adaptive_v1prompt.json": "弃答 30/30 · 自适应上下文",
   "e2e_lme_s_abs30_nv.json": "弃答 30/30 · passage",
   "e2e_lme_s_abs30.json": "弃答 部分 (15/30)"
 };
 const EVAL_ORDER = ["baseline-results.json", "public_results_locomo_1986.json", "public_results_longmemeval_s_500.json",
-  "e2e_lme_s_fact60_passage_mw_nv.json", "e2e_lme_s_fact60_passage_nv.json", "e2e_lme_s_fact60_head_nv.json",
+  "e2e_lme_s_fact60_adaptive_v1prompt.json", "e2e_lme_s_fact60_passage_mw_nv.json", "e2e_lme_s_fact60_passage_nv.json", "e2e_lme_s_fact60_head_nv.json",
   "e2e_lme_s_60_nomem.json", "e2e_lme_s_abs30_nv.json"];
 
 let current = "overview";

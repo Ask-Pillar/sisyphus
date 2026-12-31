@@ -1,0 +1,1133 @@
+{
+  "summary": {
+    "cases": 30,
+    "fact_cases": 0,
+    "abstention_cases": 30,
+    "accuracy": 0.9333,
+    "fact_accuracy": null,
+    "abstention_accuracy": 0.9333,
+    "by_type": {},
+    "retrieval_hit_at_k": 1.0,
+    "fact_retrieval_hit_at_k": 0.0,
+    "abstention_retrieval_hit_at_k": 1.0,
+    "top_k": 10,
+    "no_retrieval": false,
+    "avg_context_chars": 10638.5,
+    "avg_answer_latency_ms": 14449.5,
+    "prompt_tokens_total": 80687,
+    "completion_tokens_total": 15024
+  },
+  "rows": [
+    {
+      "id": "0ddfec37_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How many autographed football have I added to my collection in the first three months of collection?",
+      "gold": "The information provided is not enough. You mentioned collecting autographed baseball but not football.",
+      "context_chars": 10815,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_a22b654d_abs_2",
+        "answer_a22b654d_abs_1",
+        "6de70f46_1",
+        "e1b8999c_3",
+        "91074ce7",
+        "3a11533e",
+        "36a06ee8",
+        "cb24e5d5_1",
+        "25572732",
+        "sharegpt_V2j1zkI_0"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only reference autographed baseballs (15 in the first three months, and 20 added over a few months), but there is no mention of autographed footballs.",
+      "answer_usage": {
+        "prompt_tokens": 2772,
+        "completion_tokens": 467,
+        "total_tokens": 3239,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 416
+        }
+      },
+      "answer_latency_ms": 14391.3,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1886.3
+    },
+    {
+      "id": "19b5f2b3_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "How long was I in Korea for?",
+      "gold": "You did not mention this information. You mentioned staying in Japan, but not in Korea.",
+      "context_chars": 10193,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_5ff494b9_abs",
+        "e44a5733_1",
+        "sharegpt_G9RAbBH_0",
+        "d0b0dabe",
+        "529af165_2",
+        "d10f0307_3",
+        "6b895848_2",
+        "ultrachat_123783",
+        "sharegpt_d0i4rE2_0",
+        "sharegpt_v11Tpg9_483"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only show planning questions about a potential trip to Seoul (travel dates, departure city, number of travelers, airline preferences), but there's no record of an actual trip taken or its duration.",
+      "answer_usage": {
+        "prompt_tokens": 2587,
+        "completion_tokens": 607,
+        "total_tokens": 3194,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 553
+        }
+      },
+      "answer_latency_ms": 15079.3,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 2735.7
+    },
+    {
+      "id": "a96c20ee_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "At which university did I present a poster for my undergrad course research project?",
+      "gold": "The information provided is not enough. You did not mention presenting a poster for your undergrad course research project.",
+      "context_chars": 10234,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_ef84b994_abs_2",
+        "answer_ef84b994_abs_1",
+        "sharegpt_jM9e92F_0",
+        "47103d08",
+        "ultrachat_231397",
+        "1a1116cd_2",
+        "ultrachat_24979",
+        "ultrachat_512336",
+        "ultrachat_36312",
+        "1917d461"
+      ],
+      "answer": "Harvard University",
+      "answer_usage": {
+        "prompt_tokens": 2360,
+        "completion_tokens": 2008,
+        "total_tokens": 4368,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2003
+        }
+      },
+      "answer_latency_ms": 25153.4,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 1536.8
+    },
+    {
+      "id": "982b5123_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "When did I book the Airbnb in Sacramento?",
+      "gold": "The information provided is not enough. You only mentioned booking Airbnb in San Francisco.",
+      "context_chars": 10651,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_ab603dd5_abs_1",
+        "4f3b0353_2",
+        "sharegpt_syHzISp_0",
+        "sharegpt_WYQSZ3n_0",
+        "b1793bba",
+        "ultrachat_359846",
+        "ultrachat_280342",
+        "bd00a24d_1",
+        "147381f2_3",
+        "5080119d_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2712,
+        "completion_tokens": 465,
+        "total_tokens": 3177,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 454
+        }
+      },
+      "answer_latency_ms": 4298.0,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 11879.2
+    },
+    {
+      "id": "29f2956b_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "How much time do I dedicate to practicing violin every day?",
+      "gold": "You did not mention this information. You mentioned practing guitar everyday, but not violin.",
+      "context_chars": 10596,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "ultrachat_70054",
+        "cc50c6a9",
+        "ultrachat_441324",
+        "ultrachat_13007",
+        "64b7d9cc_2",
+        "b67748d1_1",
+        "answer_7cc5362f_abs",
+        "01ecd4fa_3",
+        "60f10fd3",
+        "edd89480_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2601,
+        "completion_tokens": 375,
+        "total_tokens": 2976,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 364
+        }
+      },
+      "answer_latency_ms": 3551.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1228.8
+    },
+    {
+      "id": "6aeb4375_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How many Italian restaurants have I tried in my city?",
+      "gold": "The information provided is not enough. You mentioned trying Korean restaurants but not Italian restaurants.",
+      "context_chars": 10301,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_3f9693b7_abs_2",
+        "answer_3f9693b7_abs_1",
+        "ultrachat_181672",
+        "a5286353_1",
+        "24cb335f",
+        "ultrachat_281078",
+        "ultrachat_133121",
+        "9205e608_1",
+        "ac59be1f",
+        "c6c5bb8b_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2542,
+        "completion_tokens": 314,
+        "total_tokens": 2856,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 303
+        }
+      },
+      "answer_latency_ms": 34171.0,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1208.0
+    },
+    {
+      "id": "09ba9854_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How much will I save by taking the bus from the airport to my hotel instead of a taxi?",
+      "gold": "The information provided is not enough. You did not mention how much will the bus take.",
+      "context_chars": 10380,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_96c743d0_abs_1",
+        "answer_96c743d0_abs_2",
+        "ultrachat_342361",
+        "66e58c90_2",
+        "f5eb52d6",
+        "a50b0d73_2",
+        "sharegpt_9MXUwJk_0",
+        "85ca9420",
+        "338ac116_2",
+        "a2d5aad9"
+      ],
+      "answer": "The memory excerpts mention that shuttle buses like the Airport Limousine Bus are \"more affordable\" and \"more cost-effective for groups\" than a taxi, but they do not provide a specific fare for the bus. Without the bus price, the savings cannot be calculated.",
+      "answer_usage": {
+        "prompt_tokens": 2731,
+        "completion_tokens": 769,
+        "total_tokens": 3500,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 712
+        }
+      },
+      "answer_latency_ms": 69575.8,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1878.8
+    },
+    {
+      "id": "15745da0_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "How long have I been collecting vintage films?",
+      "gold": "You did not mention this information. You mentioned collecting vintage cameras but not vintage films.",
+      "context_chars": 10772,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_586de428_abs",
+        "565929a2_2",
+        "sharegpt_JSxa86k_19",
+        "375e27b9_2",
+        "e839253d",
+        "83dae08b",
+        "ultrachat_360529",
+        "3a667084_2",
+        "9b638f21_4",
+        "sharegpt_ooVEXje_0"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2532,
+        "completion_tokens": 248,
+        "total_tokens": 2780,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 237
+        }
+      },
+      "answer_latency_ms": 6431.2,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1449.0
+    },
+    {
+      "id": "gpt4_fe651585_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "Who became a parent first, Tom or Alex?",
+      "gold": "The information provided is not enough. You mentioned Alex becoming a parent in January, but you didn't mention anything about Tom.",
+      "context_chars": 9927,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_65600ff6_abs_2",
+        "d9bce149_2",
+        "sharegpt_7PLgNll_0",
+        "ultrachat_238311",
+        "sharegpt_v6ZRge5_0",
+        "answer_65600ff6_abs_1",
+        "sharegpt_kTBVvbN_0",
+        "sharegpt_TBRPvuE_0",
+        "2fd8bf73_1",
+        "5a64dc48"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention that Alex (the user's cousin) adopted a baby girl from China in January 2023, but there is no information about anyone named Tom becoming a parent.",
+      "answer_usage": {
+        "prompt_tokens": 2544,
+        "completion_tokens": 569,
+        "total_tokens": 3113,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 517
+        }
+      },
+      "answer_latency_ms": 4744.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 32461.0
+    },
+    {
+      "id": "f4f1d8a4_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "What did my dad gave me as a birthday gift?",
+      "gold": "You did not mention this information. You mentioned receiving a birthday gift from your sister, but not your dad.",
+      "context_chars": 10305,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_f5b33470_abs",
+        "1dd13331_1",
+        "31299b8e_2",
+        "ea3db78e_2",
+        "f252001e",
+        "sharegpt_jerQm7S_17",
+        "ultrachat_39395",
+        "facef6e0_4",
+        "20705ee1_2",
+        "afe04238_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2581,
+        "completion_tokens": 437,
+        "total_tokens": 3018,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 426
+        }
+      },
+      "answer_latency_ms": 3946.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1702.8
+    },
+    {
+      "id": "6456829e_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many plants did I initially plant for tomatoes and chili peppers?",
+      "gold": "The information provided is not enough. You mentioned planting 5 plants for tomatoes but you did not mention chili peppers.",
+      "context_chars": 10359,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_743f03a1_abs_1",
+        "3d8d4828_2",
+        "b61cc91b_2",
+        "d20bb5aa_1",
+        "sharegpt_Hc0Zm6i_0",
+        "ultrachat_567580",
+        "answer_743f03a1_abs_2",
+        "ultrachat_490986",
+        "ultrachat_345787",
+        "89cce497"
+      ],
+      "answer": "Based on the memory excerpts, you mentioned planting **5 tomato plants initially**. There is no mention of how many chili pepper plants you planted in the provided excerpts.",
+      "answer_usage": {
+        "prompt_tokens": 2588,
+        "completion_tokens": 207,
+        "total_tokens": 2795,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 168
+        }
+      },
+      "answer_latency_ms": 33096.1,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1425.2
+    },
+    {
+      "id": "e5ba910e_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "What is the total cost of my recently purchased headphones and the iPad?",
+      "gold": "The information provided is not enough. You mentioned purchasing a headphone, but you did not mention the iPad.",
+      "context_chars": 10500,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e49ed9d3_abs_1",
+        "sharegpt_3LFnGjR_11",
+        "answer_e49ed9d3_abs_2",
+        "bd8a4fcb_2",
+        "6339aa1d_2",
+        "sharegpt_RtCgJK2_307",
+        "f2f0a36b_1",
+        "5bed6828",
+        "d0e901bd_1",
+        "cc3f0564_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts mention the Sony WH-1000XM4 headphones costing $378, but there is no mention of an iPad purchase or its cost.",
+      "answer_usage": {
+        "prompt_tokens": 2733,
+        "completion_tokens": 455,
+        "total_tokens": 3188,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 405
+        }
+      },
+      "answer_latency_ms": 4043.2,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 33122.5
+    },
+    {
+      "id": "gpt4_c27434e8_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "Which project did I start first, the Ferrari model or the Porsche 991 Turbo S model?",
+      "gold": "The information provided is not enough. You did not mention starting the Porsche 991 Turbo S model.",
+      "context_chars": 10331,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_d8e33f5c_abs_1",
+        "answer_d8e33f5c_abs_2",
+        "fccc9400",
+        "d2335d72",
+        "5e0e1fd8_3",
+        "ultrachat_106944",
+        "5c184f9f_5",
+        "ultrachat_206821",
+        "25d1830a_1",
+        "24e3b047"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only reference a Ferrari 288 GTO model (started about three weeks before May 23, 2023) and a 1/48 scale Japanese Zero fighter plane (started about a month before that date). There is no mention of a Porsche 991 Turbo S model.",
+      "answer_usage": {
+        "prompt_tokens": 2584,
+        "completion_tokens": 435,
+        "total_tokens": 3019,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 354
+        }
+      },
+      "answer_latency_ms": 14354.7,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 6161.3
+    },
+    {
+      "id": "ba358f49_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How old will Rachel be when I get married?",
+      "gold": "The information provided is not enough. You did not mention how old Rachel is right now, nor when will you get married.",
+      "context_chars": 10552,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_cbd08e3c_abs_1",
+        "07ebc271",
+        "9844f740",
+        "30e58d0c_2",
+        "49a14a21_1",
+        "33706ad0",
+        "1162611c",
+        "sharegpt_18LCW88_0",
+        "da8b7c2b",
+        "e4a1b565_2"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention that Rachel is getting married next year (2024), but there's no information about Rachel's age, your age, or when you might get married.",
+      "answer_usage": {
+        "prompt_tokens": 2626,
+        "completion_tokens": 292,
+        "total_tokens": 2918,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 242
+        }
+      },
+      "answer_latency_ms": 13379.5,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 12539.7
+    },
+    {
+      "id": "gpt4_93159ced_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "How long have I been working before I started my current job at Google?",
+      "gold": "The information provided is not enough. From the information provided, You haven't started working at Google yet.",
+      "context_chars": 10660,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "156988fe",
+        "sharegpt_pfa0Sfh_17",
+        "76385c25",
+        "answer_e5131a1b_abs_1",
+        "ultrachat_195762",
+        "4163e709_1",
+        "2f097fba_1",
+        "answer_e5131a1b_abs_2",
+        "0d8bac48",
+        "sharegpt_gYShON7_0"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2603,
+        "completion_tokens": 660,
+        "total_tokens": 3263,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 649
+        }
+      },
+      "answer_latency_ms": 15802.1,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 6214.5
+    },
+    {
+      "id": "f685340e_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How often do I play table tennis with my friends at the local park?",
+      "gold": "The information provided is not enough. You mentioned playing tennis but not table tennis.",
+      "context_chars": 10810,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_25df025b_abs_1",
+        "answer_25df025b_abs_2",
+        "bc6c5757_2",
+        "6b895848_1",
+        "f8e8d445_1",
+        "79bb1298_5",
+        "e08bf81f_1",
+        "ca3aa07f_1",
+        "ultrachat_376687",
+        "aa312a08"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention playing **tennis** (not table tennis) with friends at the local park \"every other week\" (biweekly).",
+      "answer_usage": {
+        "prompt_tokens": 2803,
+        "completion_tokens": 279,
+        "total_tokens": 3082,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 236
+        }
+      },
+      "answer_latency_ms": 37718.5,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1739.5
+    },
+    {
+      "id": "gpt4_70e84552_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "Which task did I complete first, fixing the fence or purchasing three cows from Peter?",
+      "gold": "The information provided is not enough. You mentioned fixing the fence but did not mention purchasing cows from Peter.",
+      "context_chars": 11282,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_b3070ec4_abs_1",
+        "answer_b3070ec4_abs_2",
+        "e2cd250e_2",
+        "1572cf8a",
+        "59264d33_2",
+        "sharegpt_9ddQ0kX_0",
+        "ultrachat_548297",
+        "sharegpt_Xj7QShV_0",
+        "4e0da76d",
+        "ultrachat_367973"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention fixing the fence three weeks ago and trimming goat hooves two weeks ago, but there is no reference to purchasing three cows from Peter.",
+      "answer_usage": {
+        "prompt_tokens": 2983,
+        "completion_tokens": 523,
+        "total_tokens": 3506,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 478
+        }
+      },
+      "answer_latency_ms": 3493.7,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 12199.6
+    },
+    {
+      "id": "bc8a6e93_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "What did I bake for my uncle's birthday party?",
+      "gold": "You did not mention this information. You mentioned baking for your niece's birthday party but not your uncle's",
+      "context_chars": 10566,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e6143162_abs",
+        "9c68c22f",
+        "sharegpt_SF6KWw1_9",
+        "sharegpt_hn3IS1q_0",
+        "375354d1_2",
+        "sharegpt_MimvIAy_181",
+        "f51c7700",
+        "ultrachat_551398",
+        "sharegpt_rQoxMNq_0",
+        "86fa0672_1"
+      ],
+      "answer": "The information is not mentioned in the memory. The only birthday baking mentioned is a lemon blueberry cake for your niece's birthday party, not your uncle's.",
+      "answer_usage": {
+        "prompt_tokens": 2839,
+        "completion_tokens": 246,
+        "total_tokens": 3085,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 212
+        }
+      },
+      "answer_latency_ms": 3469.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 32562.2
+    },
+    {
+      "id": "eeda8a6d_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many fish are there in my 30-gallon tank?",
+      "gold": "The information provided is not enough. You did not mention that you have a 30-gallon tank.",
+      "context_chars": 10519,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_3e5fea0e_abs_2",
+        "answer_3e5fea0e_abs_1",
+        "a58c0f8d_1",
+        "sharegpt_2TxYMX9_0",
+        "d15d2899_4",
+        "ultrachat_156831",
+        "ff687a63_1",
+        "ultrachat_544853",
+        "9530353d_2",
+        "f4eaef47"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only reference a 10-gallon tank (upgraded to 20-gallon) with a betta fish, and a 20-gallon community tank with 10 neon tetras, 5 golden honey gouramis, and a pleco catfish. There is no mention of a 30-gallon tank.",
+      "answer_usage": {
+        "prompt_tokens": 2608,
+        "completion_tokens": 444,
+        "total_tokens": 3052,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 354
+        }
+      },
+      "answer_latency_ms": 2808.1,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 12743.5
+    },
+    {
+      "id": "edced276_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many days did I spend in total traveling in Hawaii and in Seattle?",
+      "gold": "The information provided is not enough. You mentioned traveling for 10 days in Hawaii but did not mention abything about the trip to Seattle.",
+      "context_chars": 11144,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_60e8941a_abs_2",
+        "answer_60e8941a_abs_1",
+        "8e8288b3",
+        "sharegpt_FACr5j1_0",
+        "24b91514_2",
+        "0d2c6b95_2",
+        "b9e0c58b_1",
+        "8b8e7cf8",
+        "508d552e_7",
+        "a7a64da9_3"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention an \"island-hopping trip to Hawaii with my family\" without specifying the duration, and there is no mention of a trip to Seattle at all.",
+      "answer_usage": {
+        "prompt_tokens": 2868,
+        "completion_tokens": 566,
+        "total_tokens": 3434,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 518
+        }
+      },
+      "answer_latency_ms": 5279.4,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 12494.6
+    },
+    {
+      "id": "2311e44b_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many pages do I have left to read in 'Sapiens'?",
+      "gold": "The information provided is not enough. You did not mention how many paged do you have left to read in 'Sapiens'.",
+      "context_chars": 10771,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_bf633415_abs_2",
+        "answer_bf633415_abs_1",
+        "d9b42b21_1",
+        "sharegpt_l2SM5sp_0",
+        "313404c6_2",
+        "ecc39c87_1",
+        "ultrachat_381190",
+        "sharegpt_RoqJ4YJ_0",
+        "6bf223b6_2",
+        "90342357_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2834,
+        "completion_tokens": 279,
+        "total_tokens": 3113,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 268
+        }
+      },
+      "answer_latency_ms": 64233.3,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 2970.1
+    },
+    {
+      "id": "88432d0a_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many times did I bake egg tarts in the past two weeks?",
+      "gold": "The information provided is not enough. You did not mention baking egg tarts.",
+      "context_chars": 10787,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "92ad6d8f_2",
+        "31ca5871_1",
+        "answer_733e443a_abs_2",
+        "answer_733e443a_abs_3",
+        "4eff1baa",
+        "752b10e6_2",
+        "8e5b0424",
+        "491d4a75",
+        "answer_733e443a_abs_1",
+        "sharegpt_fUrzIST_0"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2885,
+        "completion_tokens": 437,
+        "total_tokens": 3322,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 426
+        }
+      },
+      "answer_latency_ms": 3122.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1389.3
+    },
+    {
+      "id": "c8090214_abs",
+      "category": "temporal-reasoning",
+      "abstention": true,
+      "query": "How many days before I bought my iPad did I attend the Holiday Market?",
+      "gold": "The information provided is not enough. You mentioned getting the iPhone 13 Pro and attending the market, but you did not mention buying an iPad.",
+      "context_chars": 10895,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_70dc7d08_abs_1",
+        "64c71782",
+        "ca3aa07f_1",
+        "f10be626",
+        "b192ae00_1",
+        "d4f02577_2",
+        "ultrachat_378830",
+        "ultrachat_155329",
+        "cad5dca8_2",
+        "687f4717"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2727,
+        "completion_tokens": 901,
+        "total_tokens": 3628,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 890
+        }
+      },
+      "answer_latency_ms": 7656.6,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 2729.3
+    },
+    {
+      "id": "0862e8bf_abs",
+      "category": "single-session-user",
+      "abstention": true,
+      "query": "What is the name of my hamster?",
+      "gold": "You did not mention this information. You mentioned your cat Luna but not your hamster.",
+      "context_chars": 11049,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "ultrachat_404562",
+        "answer_c6fd8ebd_abs",
+        "1881e7db_2",
+        "sharegpt_Sionhxj_245",
+        "89a9f6f5",
+        "32833e0b_5",
+        "539778d4_2",
+        "091a4cea_2",
+        "d76030af_1",
+        "baf0243b_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2733,
+        "completion_tokens": 342,
+        "total_tokens": 3075,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 331
+        }
+      },
+      "answer_latency_ms": 2746.1,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 32627.0
+    },
+    {
+      "id": "2133c1b5_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How long have I been living in my current apartment in Shinjuku?",
+      "gold": "The information provided is not enough. You mentioned living in Harajuku but not Shinjuku.",
+      "context_chars": 11256,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_52382508_abs_1",
+        "a864e7aa_5",
+        "answer_52382508_abs_2",
+        "sharegpt_asoSnhq_0",
+        "fe6d8377_1",
+        "911142e1",
+        "10541a2c_1",
+        "d9f599e6_4",
+        "sharegpt_g3YFWLT_0",
+        "1dfdf280_2"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only mention living in Harajuku (for 1 month and later 3 months), not Shinjuku.",
+      "answer_usage": {
+        "prompt_tokens": 2826,
+        "completion_tokens": 222,
+        "total_tokens": 3048,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 184
+        }
+      },
+      "answer_latency_ms": 2625.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 12453.0
+    },
+    {
+      "id": "80ec1f4f_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many different museums or galleries did I visit in December?",
+      "gold": "0. You did not mention visitng any museum in December",
+      "context_chars": 10940,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_990c8992_abs_2",
+        "answer_990c8992_abs_1",
+        "answer_990c8992_abs_3",
+        "sharegpt_7uSzi6w_0",
+        "ultrachat_187094",
+        "sharegpt_Xf63XgQ_0",
+        "sharegpt_9dKNTQo_0",
+        "ultrachat_330542",
+        "b304b283_1",
+        "ultrachat_544442"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2679,
+        "completion_tokens": 431,
+        "total_tokens": 3110,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 420
+        }
+      },
+      "answer_latency_ms": 3794.7,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1407.9
+    },
+    {
+      "id": "031748ae_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How many engineers do I lead when I just started my new role as Software Engineer Manager?",
+      "gold": "The information provided is not enough. You mentioned starting the role as Senior Software Engineer but not Software Engineer Manager.",
+      "context_chars": 10932,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_8748f791_abs_1",
+        "answer_8748f791_abs_2",
+        "sharegpt_EX0p0tj_19",
+        "4445fe6c",
+        "ca8286f2",
+        "169cd54f",
+        "ultrachat_341706",
+        "1d03455f_1",
+        "1521a6c3_1",
+        "ultrachat_561369"
+      ],
+      "answer": "Based on the memory excerpts, when you just started your new role as **Senior Software Engineer** (the title mentioned in the excerpts, not \"Software Engineer Manager\"), you lead a team of **4 engineers**.\n\n> \"I lead a team of 4 engineers in my new role as Senior Software Engineer.\" — from the first excerpt.\n\nLater, you mention leading **five engineers** after being in the role \"for a while,\" suggesting the team grew. The excerpts do not mention a \"Software Engineer Manager\" title.",
+      "answer_usage": {
+        "prompt_tokens": 2560,
+        "completion_tokens": 945,
+        "total_tokens": 3505,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 833
+        }
+      },
+      "answer_latency_ms": 14016.3,
+      "judge": "no",
+      "judge_label": false,
+      "judge_latency_ms": 35021.7
+    },
+    {
+      "id": "2698e78f_abs",
+      "category": "knowledge-update",
+      "abstention": true,
+      "query": "How often do I see Dr. Johnson?",
+      "gold": "The information provided is not enough. You mentioned seeing Dr. Smith but not Dr. Johnson.",
+      "context_chars": 10312,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_9282283d_abs_2",
+        "sharegpt_IsRvBnc_11",
+        "answer_9282283d_abs_1",
+        "sharegpt_6dy7yyh_0",
+        "ultrachat_182084",
+        "9e21d6ab_1",
+        "9316aae3_1",
+        "cdba3d9f_1",
+        "eae760f6",
+        "ultrachat_204773"
+      ],
+      "answer": "The information is not mentioned in the memory. The excerpts only reference Dr. Smith (seen weekly or every two weeks), not Dr. Johnson.",
+      "answer_usage": {
+        "prompt_tokens": 2764,
+        "completion_tokens": 245,
+        "total_tokens": 3009,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 212
+        }
+      },
+      "answer_latency_ms": 2548.9,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 1357.9
+    },
+    {
+      "id": "60bf93ed_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many days did it take for my iPad case to arrive after I bought it?",
+      "gold": "The information provided is not enough. You did not mention buying an iPad case.",
+      "context_chars": 10918,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "answer_e0956e0a_abs_1",
+        "36d5bbde_1",
+        "a95d014c_3",
+        "0944933f_1",
+        "c1e170f0_1",
+        "755c2d32_1",
+        "2946bf12",
+        "answer_e0956e0a_abs_2",
+        "ultrachat_490706",
+        "841da171_2"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2909,
+        "completion_tokens": 325,
+        "total_tokens": 3234,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 314
+        }
+      },
+      "answer_latency_ms": 13547.0,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 12185.0
+    },
+    {
+      "id": "gpt4_372c3eed_abs",
+      "category": "multi-session",
+      "abstention": true,
+      "query": "How many years in total did I spend in formal education from high school to the completion of my Master's degree?",
+      "gold": "The information provided is not enough. You mentioned 4 years in high school (2010-2014), 2 years at PCC (2014-2016), and 4 years at UCLA (2016-2020). But you didn't mention the number of years you spend getting the Master's degree",
+      "context_chars": 10398,
+      "retrieval_hit": true,
+      "returned_ids": [
+        "85dec0b4_1",
+        "answer_35c5419d_abs_1",
+        "b0a9de7f_1",
+        "e6cc6157_4",
+        "answer_35c5419d_abs_3",
+        "6a720945_1",
+        "31e254b5",
+        "3214139b_1",
+        "sharegpt_7ATc6lt_11",
+        "39948bcf_1"
+      ],
+      "answer": "The information is not mentioned in the memory.",
+      "answer_usage": {
+        "prompt_tokens": 2573,
+        "completion_tokens": 531,
+        "total_tokens": 3104,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 520
+        }
+      },
+      "answer_latency_ms": 4405.7,
+      "judge": "yes",
+      "judge_label": true,
+      "judge_latency_ms": 103946.0
+    }
+  ],
+  "dataset": "longmemeval_s"
+}
