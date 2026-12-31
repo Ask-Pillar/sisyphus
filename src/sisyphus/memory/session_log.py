@@ -373,6 +373,7 @@ def backfill_opencode_db(
     sessions_dir: Optional[Path] = None,
     include_children: bool = False,
     max_sessions: Optional[int] = None,
+    directory_prefix: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Backfill historical OpenCode sessions (opencode.db) into the raw archive.
 
@@ -389,9 +390,17 @@ def backfill_opencode_db(
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
-        where = "" if include_children else "WHERE s.parent_id IS NULL"
+        conditions = []
+        params: List[Any] = []
+        if not include_children:
+            conditions.append("s.parent_id IS NULL")
+        if directory_prefix:
+            conditions.append("s.directory LIKE ?")
+            params.append(directory_prefix + "%")
+        where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
         sessions = conn.execute(
-            f"SELECT s.id, s.title, s.parent_id FROM session_v2 s {where} ORDER BY s.time_created"
+            f"SELECT s.id, s.title, s.parent_id FROM session_v2 s {where} ORDER BY s.time_created",
+            params,
         ).fetchall()
         if max_sessions:
             sessions = sessions[-max_sessions:]
@@ -453,13 +462,61 @@ def backfill_opencode_db(
         conn.close()
 
 
+def prune_archive_sessions(sessions_dir: Optional[Path], session_ids: Any) -> Dict[str, Any]:
+    """Remove archived turns belonging to the given session ids (e.g. temp test sessions)."""
+    ids = {str(s) for s in session_ids}
+    if not ids:
+        return {"removed_turns": 0, "files": []}
+    sdir = Path(sessions_dir).expanduser() if sessions_dir else sessions_dir_from_memory()
+    removed = 0
+    touched: List[str] = []
+    for path in sorted(sdir.glob("????-??-??.md")):
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        header = ""
+        if lines and lines[0].startswith("# Session archive"):
+            header = lines[0]
+            rest = "\n".join(lines[1:]).strip()
+        else:
+            rest = text.strip()
+        chunks = rest.split("\n---\n") if rest else []
+        kept = []
+        file_removed = 0
+        for chunk in chunks:
+            chunk_lines = [line for line in chunk.splitlines() if line.strip()]
+            chunk_header = next((line for line in chunk_lines if line.startswith("## ")), "")
+            sid = chunk_header.split(" · ")[1].strip() if " · " in chunk_header else ""
+            if sid in ids:
+                file_removed += 1
+            else:
+                kept.append(chunk.strip())
+        if not file_removed:
+            continue
+        removed += file_removed
+        if kept:
+            new_text = ((header + "\n") if header else "") + "\n---\n".join(kept) + "\n"
+            path.write_text(new_text, encoding="utf-8")
+            touched.append(str(path))
+        else:
+            path.unlink()
+    state_file = sdir / _STATE_FILENAME
+    if state_file.exists():
+        state = _load_state(state_file)
+        state["entries"] = {
+            key: value for key, value in state["entries"].items()
+            if not any(key.startswith(sid + ":") for sid in ids)
+        }
+        state_file.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    return {"removed_turns": removed, "files": sorted(touched)}
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Tiny CLI: `ingest` (JSON messages on stdin) or `search <query>`."""
     import argparse
     import sys
 
     parser = argparse.ArgumentParser(description="Sisyphus raw session archive")
-    parser.add_argument("command", choices=["ingest", "search", "backfill-opencode"])
+    parser.add_argument("command", choices=["ingest", "search", "backfill-opencode", "prune"])
     parser.add_argument("query", nargs="?", default="")
     parser.add_argument("--session", default="")
     parser.add_argument("--limit", type=int, default=5)
@@ -468,6 +525,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--db", default=None)
     parser.add_argument("--include-children", action="store_true")
     parser.add_argument("--max-sessions", type=int, default=None)
+    parser.add_argument("--directory", default=None, help="only sessions under this directory prefix")
+    parser.add_argument("--session", action="append", default=[], help="session id to prune (repeatable)")
     args = parser.parse_args(argv)
 
     sdir = Path(args.sessions_dir).expanduser() if args.sessions_dir else None
@@ -475,8 +534,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         totals = backfill_opencode_db(db_path=Path(args.db) if args.db else None,
                                       sessions_dir=sdir,
                                       include_children=args.include_children,
-                                      max_sessions=args.max_sessions)
+                                      max_sessions=args.max_sessions,
+                                      directory_prefix=args.directory)
         sys.stdout.write(json.dumps(totals, ensure_ascii=False) + "\n")
+        return 0
+    if args.command == "prune":
+        result = prune_archive_sessions(sdir, args.session)
+        sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
         return 0
     if args.command == "ingest":
         raw = sys.stdin.read()

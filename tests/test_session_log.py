@@ -312,3 +312,59 @@ class TestBackfillOpenCode:
         assert "hidden" not in content
         second = backfill_opencode_db(db_path=db, sessions_dir=sdir)
         assert second["archived_turns"] == 0
+
+
+class TestPruneAndDirectoryFilter:
+    def _db(self, path):
+        import sqlite3
+        conn = sqlite3.connect(path)
+        conn.executescript(
+            """
+            CREATE TABLE session_v2 (
+                id TEXT PRIMARY KEY, project_id TEXT NOT NULL, slug TEXT NOT NULL,
+                directory TEXT NOT NULL, title TEXT NOT NULL, version TEXT NOT NULL,
+                time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, parent_id TEXT
+            );
+            CREATE TABLE session_message (
+                id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL,
+                seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL
+            );
+            CREATE TABLE session_part (
+                message_id TEXT NOT NULL, session_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
+                type TEXT NOT NULL, call_id TEXT, time_created INTEGER NOT NULL,
+                time_updated INTEGER NOT NULL, data TEXT NOT NULL
+            );
+            """
+        )
+        for sid, directory, uid, aid in [("real", "/Users/landon/proj", "u-real", "a-real"),
+                                         ("tmp", "/private/tmp/oc-eval", "u-tmp", "a-tmp")]:
+            conn.execute("INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,NULL)",
+                         (sid, "p", "s", directory, sid, "2", 1000, 2000))
+            conn.execute("INSERT INTO session_message VALUES (?,?,'user',1,1000,1000,?)",
+                         (uid, sid, json.dumps({"time": {"created": 1000}, "text": f"{sid} 问题"})))
+            conn.execute("INSERT INTO session_message VALUES (?,?,'assistant',2,1500,1500,?)",
+                         (aid, sid, json.dumps({"time": {"created": 1500}, "finish": "stop"})))
+            conn.execute("INSERT INTO session_part VALUES (?,?,0,'text',NULL,1500,1500,?)",
+                         (aid, sid, json.dumps({"type": "text", "text": f"{sid} 回答"})))
+        conn.commit(); conn.close()
+        return path
+
+    def test_directory_filter(self, tmp_path):
+        from sisyphus.memory.session_log import backfill_opencode_db
+        db = self._db(tmp_path / "opencode.db")
+        out = backfill_opencode_db(db_path=db, sessions_dir=tmp_path / "s", directory_prefix="/Users/landon/proj")
+        assert out["sessions"] == 1 and out["archived_turns"] == 1
+        content = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "s").glob("*.md"))
+        assert "real 问题" in content and "tmp 问题" not in content
+
+    def test_prune_removes_session_blocks_and_state(self, tmp_path):
+        from sisyphus.memory.session_log import archive_messages, prune_archive_sessions
+        sdir = tmp_path / "sessions"
+        for sid in ("keep", "drop"):
+            archive_messages(_turn_pair(sid, f"{sid} 问题", f"{sid} 回答", "2026-12-29", 10), session_id=sid, sessions_dir=sdir)
+        result = prune_archive_sessions(sdir, ["drop"])
+        assert result["removed_turns"] == 1
+        content = (sdir / "2026-12-29.md").read_text(encoding="utf-8")
+        assert "keep 问题" in content and "drop 问题" not in content
+        state = json.loads((sdir / ".archive-state.json").read_text())
+        assert not any(k.startswith("drop:") for k in state["entries"])
