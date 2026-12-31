@@ -66,7 +66,7 @@ def run(
         except Exception as exc:
             summary["backfill"]["dsh"] = {"error": str(exc)}
 
-    turns = select_recent_turns(iter_archive_turns(sdir), limit=limit, since=None)
+    turns = select_recent_turns(iter_archive_turns(sdir), limit=0, since=None)
     state_path = cdir / "extract-state.json"
     processed: set = set()
     if state_path.exists():
@@ -75,6 +75,8 @@ def run(
         except Exception:
             processed = set()
     turns = [t for t in turns if turn_key(t) not in processed]
+    if limit:
+        turns = turns[-limit:]
     keys = [turn_key(t) for t in turns]
     if not turns:
         summary["extract"] = {"turns": 0, "note": "no new turns"}

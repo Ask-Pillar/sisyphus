@@ -559,7 +559,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         client = _make_llm_client()
         if args.model:
             client.model = args.model
-        turns = select_recent_turns(iter_archive_turns(args.sessions_dir), args.limit, args.since)
+        turns = select_recent_turns(iter_archive_turns(args.sessions_dir), 0, args.since)
         state_path = Path(args.state_file) if args.state_file else directory / "extract-state.json"
         processed: set = set()
         if args.incremental and state_path.exists():
@@ -569,6 +569,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 processed = set()
         if args.incremental:
             turns = [t for t in turns if turn_key(t) not in processed]
+        if args.limit:
+            turns = turns[-args.limit:]
         keys = [turn_key(t) for t in turns]
         result = propose_candidates(turns, client.chat, directory=directory, model=client.model,
                                     batch_size=args.batch_size, sleep_between=args.sleep,

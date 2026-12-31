@@ -55,3 +55,22 @@ def test_auto_learn_apply_promotes_verified_candidate(tmp_path):
     summary = run(sessions_dir=sessions, candidates_dir=cands, memory_dir=mem, chat=_fake_chat, apply=True)
     assert summary["promote"]["promoted"] == 1
     assert len(MemoryStore(base_path=mem).list()) == 1
+
+
+def test_limit_applies_to_unprocessed_turns(tmp_path):
+    sessions = tmp_path / "sessions"
+    for i in (1, 2):
+        archive_messages([
+            {"id": f"u{i}", "role": "user", "content": [{"type": "text", "text": f"问题{i} Electron 版本"}],
+             "time": {"created": 1767000000000 + i * 1000}},
+            {"id": f"a{i}", "role": "assistant", "content": [{"type": "text", "text": TURN["assistant"]}],
+             "time": {"created": 1767000000500 + i * 1000}},
+            {"type": "idle"},
+        ], session_id=f"ses_{i}", sessions_dir=sessions)
+    cands = tmp_path / "candidates"
+    first = run(sessions_dir=sessions, candidates_dir=cands, memory_dir=tmp_path / "m", chat=_fake_chat, limit=1)
+    assert first["extract"]["newly_processed"] == 1
+    second = run(sessions_dir=sessions, candidates_dir=cands, memory_dir=tmp_path / "m", chat=_fake_chat, limit=1)
+    assert second["extract"]["newly_processed"] == 1
+    third = run(sessions_dir=sessions, candidates_dir=cands, memory_dir=tmp_path / "m", chat=_fake_chat, limit=1)
+    assert third["extract"]["turns"] == 0
