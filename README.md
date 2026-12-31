@@ -131,6 +131,15 @@ python3 -m sisyphus.memory.lifecycle expire                          # 把 ttl_d
 记忆支持 `supersedes`/`superseded_by`/`valid_from`/`valid_to`/`confidence`/`last_verified_at`/`ttl_days`；
 被 `supersede` 或 `stale` 的记忆保留文件但不再参与检索。
 
+## 回归门禁
+
+```bash
+python3 evals/gate.py          # 或 python3 -m sisyphus.eval_gate --repo-root .
+```
+
+阈值在 `evals/gates.json`（每个基准的指标下限），任何一项缺失或低于下限即退出码 1；
+仪表盘「系统效果」面板也会显示 回归门禁 PASS/FAIL。当前 9 项全部 PASS。
+
 ## 测试
 
 477 测试全通过（`cd sisyphus && python3 -m pytest -q`）。模块覆盖：

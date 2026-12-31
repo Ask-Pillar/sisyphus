@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
 
+from sisyphus.eval_gate import evaluate as evaluate_gates
 from sisyphus.memory.store import MemoryStore
 from sisyphus.memory.refined import RefinedStore
 from sisyphus.memory.session_log import find_session_turns, search_sessions, sessions_dir_from_memory
@@ -29,6 +30,7 @@ from sisyphus.memory.candidates import (
     load_candidates,
     promote_candidate,
     save_candidates,
+    supersede_with_candidate,
 )
 from sisyphus.memory.tokenize import keywords
 
@@ -276,6 +278,7 @@ class State:
             "radar": radar,
             "score_history": history,
             "gap_to_80": gap,
+            "gate": evaluate_gates(self.repo_root),
             "untested": [
                 {"label": "自动学习", "hint": "候选层 + 验证门已实现；真实会话上尚未产出经过验证的候选"},
                 {"label": "自我纠错", "hint": "supersede / TTL / 快照已实现；尚未在真实冲突上自动演练"},
@@ -422,9 +425,12 @@ def make_handler(state: State):
                 return self._json({"error": "body too large"}, 413)
             if length:
                 self.rfile.read(length)
-            m = re.match(r"^/api/candidates/([^/]+)/(promote|reject)$", path)
+            m = re.match(r"^/api/candidates/([^/]+)/(promote|reject|supersede)$", path)
             if m:
                 candidate_id, action = m.group(1), m.group(2)
+                if action == "supersede":
+                    result = supersede_with_candidate(candidate_id, state.store, directory=state.candidates_dir)
+                    return self._json(result, 200 if result.get("ok") else 409)
                 if action == "reject":
                     candidates = load_candidates(state.candidates_dir)
                     for cand in candidates:
@@ -930,7 +936,9 @@ function renderCandidateList(cands) {
     const evidence = (c.evidence || []).map(e => '<blockquote>' + esc(e.quote) + '<div style="font-size:10.5px;margin-top:2px">session ' + esc(e.session_id) + '</div></blockquote>').join("");
     const conflictId = (c.reason || "").startsWith("overlaps:") ? c.reason.slice(9) : "";
     const actions = (st === "pending" || st === "conflict")
-      ? '<div class="cand-actions"><button class="btn ok" data-act="promote" data-id="' + esc(c.id) + '">通过并写入</button>' +
+      ? '<div class="cand-actions">' +
+        (st === "conflict" ? '<button class="btn ok" data-act="supersede" data-id="' + esc(c.id) + '">替换冲突记忆</button>' : '') +
+        '<button class="btn' + (st === "conflict" ? "" : " ok") + '" data-act="promote" data-id="' + esc(c.id) + '">' + (st === "conflict" ? "仍要新增" : "通过并写入") + '</button>' +
         '<button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝</button>' +
         (conflictId ? '<button class="btn" data-view="' + esc(conflictId) + '">查看冲突记忆</button>' : "") + '</div>'
       : "";
@@ -1072,11 +1080,20 @@ function renderEffect(effect) {
   } else if (effect.score != null && effect.score >= 80) {
     gapHtml = '<div class="effect-note" style="color:var(--green)">已达到 80 分目标线</div>';
   }
+  const gate = effect.gate || {};
+  let gateHtml = "";
+  if (gate.error) {
+    gateHtml = '<div class="effect-note"><span class="badge amber">回归门禁：未配置</span></div>';
+  } else {
+    const failed = (gate.checks || []).filter(c => !c.ok);
+    gateHtml = '<div class="effect-note"><span class="badge ' + (gate.ok ? "green" : "red") + '">回归门禁：' + (gate.ok ? "PASS" : "FAIL") + ' · ' + (gate.checks || []).length + ' 项</span>' +
+      failed.map(c => ' <span class="badge red">' + esc(c.name + " " + c.metric + " " + (c.value == null ? "missing" : c.value) + " < " + c.min) + '</span>').join("") + '</div>';
+  }
   return '<div class="panel"><div class="panel-head"><h3>系统效果（当前）</h3><span class="muted" style="font-size:11px">已测 4 项加权；目标为建议门槛</span></div>' +
     '<div class="effect-top"><div class="effect-ring" style="background:' + ring + '"><div class="effect-inner"><span class="num">' + esc(score) + '</span><span class="lbl">/100 · ' + esc(effect.grade) + '</span></div></div>' +
     '<div class="effect-dims">' + (dimHtml || '<div class="empty">还没有可用的评测结果</div>') + '</div></div>' +
     '<div class="charts" style="margin-top:12px">' + radarChart(effect.radar) + scoreHistoryChart(effect.score_history) + '</div>' +
-    gapHtml +
+    gapHtml + gateHtml +
     '<div class="effect-note">找得到 25% · 答得对 35% · 不乱说 20% · 换个说法 20%；自动学习 / 纠错未计入（还没有真实数据验证）</div>' +
     '<div class="effect-untested">' + untested + '</div></div>';
 }

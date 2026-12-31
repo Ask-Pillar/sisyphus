@@ -116,3 +116,24 @@ def test_effect_score_computation(tmp_path):
     assert effect["gap_to_80"]["missing"] == 6.5
     assert effect["gap_to_80"]["options"]
     assert isinstance(effect["score_history"], list)
+
+
+def test_webapp_supersede_candidate(tmp_path):
+    server, port = _start(tmp_path)
+    try:
+        mems = _get(port, "/api/memories?q=Electron")["memories"]
+        old_id = mems[0]["id"]
+        cand = {
+            "id": "cand_c", "type": "lesson", "title": "Electron 固定 42.x",
+            "content": "Electron 42.x 过不了指纹检查，应固定 42.x", "tags": ["electron"],
+            "evidence": [{"session_id": "s1", "quote": "q"}], "confidence": 0.8,
+            "status": "conflict", "reason": "overlaps:" + old_id, "extractor": "llm:test",
+            "created_at": "", "updated_at": "",
+        }
+        save_candidates([cand], tmp_path / "candidates")
+        result = _post(port, "/api/candidates/cand_c/supersede")
+        assert result["ok"] and result["superseded"] == old_id
+        old = _get(port, "/api/memory/" + old_id)
+        assert old["status"] == "superseded"
+    finally:
+        server.shutdown(); server.server_close()

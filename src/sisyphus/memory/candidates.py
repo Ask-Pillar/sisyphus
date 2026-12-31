@@ -346,6 +346,36 @@ def promote_candidate(candidate_id: str, memory_store: MemoryStore, *, directory
     return {"ok": False, "error": "candidate not found"}
 
 
+def supersede_with_candidate(candidate_id: str, memory_store: MemoryStore, *, directory: Optional[Path] = None) -> Dict[str, Any]:
+    """Human-approved correction: write candidate as new memory and supersede the conflicting one."""
+    candidates = load_candidates(directory)
+    for cand in candidates:
+        if cand.get("id") != candidate_id:
+            continue
+        reason = str(cand.get("reason", ""))
+        old = None
+        if reason.startswith("overlaps:"):
+            old = memory_store.get(reason[len("overlaps:"):])
+        if old is None:
+            old = find_conflict(memory_store, cand)
+        if old is None:
+            return {"ok": False, "error": "no conflicting memory found"}
+        evidence = [f"{e.get('session_id', '')}|{e.get('quote', '')}" for e in cand.get("evidence", [])]
+        session_id = (cand.get("evidence") or [{}])[0].get("session_id", "")
+        memory = memory_store.create_if_new(
+            title=cand.get("title", ""), type=cand.get("type", "lesson"), content=cand.get("content", ""),
+            tags=list(cand.get("tags") or []) + ["auto"], importance=6,
+            source=cand.get("extractor", "auto_extracted"), session_id=session_id, evidence=evidence,
+        )
+        memory_store.supersede(old.id, memory.id)
+        cand["status"] = "promoted"
+        cand["reason"] = f"supersedes:{old.id}"
+        cand["updated_at"] = datetime.now().astimezone().isoformat()
+        save_candidates(candidates, directory)
+        return {"ok": True, "status": "promoted", "memory_id": memory.id, "superseded": old.id}
+    return {"ok": False, "error": "candidate not found"}
+
+
 # ---------------------------------------------------------------- CLI
 
 def _make_llm_client():

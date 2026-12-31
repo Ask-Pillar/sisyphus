@@ -108,3 +108,24 @@ def test_promote_parks_overlapping_candidate_as_conflict(tmp_path):
     result = promote_pending(store, directory=cand_dir, apply=True)
     assert result["promoted"] == 0 and result["conflicts"] == 1
     assert len(store.list()) == 1
+
+
+def test_supersede_with_candidate_replaces_conflicting_memory(tmp_path):
+    from sisyphus.memory.candidates import supersede_with_candidate, save_candidates
+    store = MemoryStore(base_path=tmp_path / "memory")
+    old = store.create(title="Electron 固定 43.0.0", type="lesson",
+                       content="Electron 必须固定 43.0.0，43.9.2 过不了 node-addon-require-builtin 指纹检查",
+                       tags=["electron"])
+    cand = {
+        "id": "cand_s1", "type": "lesson", "title": "Electron 固定 42.x",
+        "content": "Electron 必须固定 42.x，43 系列过不了 node-addon-require-builtin 指纹检查",
+        "tags": ["electron"], "evidence": [{"session_id": "s1", "quote": "q"}],
+        "confidence": 0.8, "status": "conflict", "reason": f"overlaps:{old.id}",
+        "extractor": "llm:test", "created_at": "", "updated_at": "",
+    }
+    save_candidates([cand], tmp_path / "candidates")
+    result = supersede_with_candidate("cand_s1", store, directory=tmp_path / "candidates")
+    assert result["ok"] and result["superseded"] == old.id
+    assert store.get(old.id).status == "superseded"
+    new = store.get(result["memory_id"])
+    assert new.supersedes == old.id and new.status == "active"
