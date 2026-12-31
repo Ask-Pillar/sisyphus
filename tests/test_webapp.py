@@ -132,6 +132,8 @@ def test_webapp_supersede_candidate(tmp_path):
             "created_at": "", "updated_at": "",
         }
         save_candidates([cand], tmp_path / "candidates")
+        cands = _get(port, "/api/candidates")["candidates"]
+        assert cands[0]["conflict_memory"]["id"] == old_id
         result = _post(port, "/api/candidates/cand_c/supersede")
         assert result["ok"] and result["superseded"] == old_id
         old = _get(port, "/api/memory/" + old_id)

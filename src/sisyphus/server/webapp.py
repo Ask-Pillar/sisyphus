@@ -306,6 +306,28 @@ class State:
         return out
 
 
+
+    def candidates(self) -> List[Dict[str, Any]]:
+        """Candidates enriched with the conflicting memory (if any) for side-by-side review."""
+        items = load_candidates(self.candidates_dir)
+        for cand in items:
+            reason = str(cand.get("reason", ""))
+            target_id = ""
+            if reason.startswith("overlaps:"):
+                target_id = reason[len("overlaps:"):]
+            elif reason.startswith("supersedes:"):
+                target_id = reason[len("supersedes:"):]
+            if target_id:
+                memory = self.store.get(target_id) or self.refined.get(target_id)
+                if memory is not None:
+                    cand["conflict_memory"] = {
+                        "id": memory.id, "title": memory.title, "content": memory.content,
+                        "types": memory.types, "importance": memory.importance,
+                        "status": memory.status, "updated_at": memory.updated_at,
+                        "tags": memory.tags,
+                    }
+        return items
+
     def graph(self) -> Dict[str, Any]:
         memories = self.store.list() + self.refined.list_refined()
         by_id = {m.id: m for m in memories}
@@ -398,7 +420,7 @@ def make_handler(state: State):
                     return self._json({"error": "not found"}, 404)
                 return self._json(item)
             if path == "/api/candidates":
-                return self._json({"candidates": load_candidates(state.candidates_dir)})
+                return self._json({"candidates": state.candidates()})
             if path == "/api/archive":
                 q = (query.get("q") or [""])[0]
                 days = query.get("days")
@@ -612,6 +634,20 @@ blockquote{border-left:3px solid var(--border);padding:6px 10px;margin:6px 0;col
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .chip{background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:20px;padding:4px 11px;font-size:11.5px;cursor:pointer}
 .chip.active{color:var(--fg);border-color:var(--accent);background:rgba(110,168,254,.12)}
+.compare{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;margin:8px 0 10px}
+@media(max-width:900px){.compare{grid-template-columns:1fr}.cmp-vs{display:none}}
+.cmp-col{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-width:0}
+.cmp-col.new{border-color:rgba(110,168,254,.35)}
+.cmp-col.old{border-color:rgba(210,153,34,.35)}
+.cmp-label{font-size:11px;color:var(--muted);margin-bottom:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cmp-title{font-weight:600;font-size:12.5px;margin-bottom:4px}
+.cmp-content{font-size:12px;white-space:pre-wrap;max-height:150px;overflow:auto;color:var(--fg)}
+.cmp-meta{font-size:11px;color:var(--muted);margin-top:6px}
+.cmp-vs{align-self:center;color:var(--muted);font-size:11px}
+.decide{margin-top:8px;border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.decide-title{font-size:12px;font-weight:600}
+.decide-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.decide-hint{font-size:11.5px;color:var(--muted);flex:1;min-width:220px}
 .cand-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px}
 .cand-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
 .cand-title{font-weight:600}
@@ -945,25 +981,53 @@ function statusBadge(s) {
   const cls = {promoted: "green", rejected: "red", conflict: "amber", pending: "purple", merged: "green"}[s] || "";
   return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
 }
+function renderCandidateCard(c) {
+  const st = c.status || "pending";
+  const evidence = (c.evidence || []).map(e => '<blockquote>' + esc(e.quote) + '<div style="font-size:10.5px;margin-top:2px">session ' + esc(e.session_id) + '</div></blockquote>').join("");
+  const conflictId = (c.reason || "").startsWith("overlaps:") ? c.reason.slice(9) : "";
+  const cm = c.conflict_memory;
+  const head = '<div class="cand-top">' + statusBadge(st) + typeBadge(c.type || "note") +
+    '<span class="cand-title">' + esc(c.title) + '</span><span class="badge">置信度 ' + esc(c.confidence) + '</span></div>';
+  if (st === "conflict" && cm) {
+    return '<div class="cand-card">' + head +
+      '<div class="compare">' +
+      '<div class="cmp-col new"><div class="cmp-label">🆕 新候选（来自会话证据）</div>' +
+      '<div class="cmp-title">' + esc(c.title) + '</div><div class="cmp-content">' + esc(c.content) + '</div>' + evidence + '</div>' +
+      '<div class="cmp-vs">对比</div>' +
+      '<div class="cmp-col old"><div class="cmp-label">📌 现有记忆 <span class="badge">' + esc(cm.id) + '</span></div>' +
+      '<div class="cmp-title">' + esc(cm.title) + '</div><div class="cmp-content">' + esc(cm.content) + '</div>' +
+      '<div class="cmp-meta">类型 ' + esc((cm.types || []).join(", ")) + ' · 重要性 ' + esc(cm.importance) + ' · 更新 ' + esc(cm.updated_at || "") + '</div>' +
+      '<div style="margin-top:6px"><button class="btn" data-view="' + esc(cm.id) + '">查看完整记忆</button></div></div>' +
+      '</div>' +
+      '<div class="decide"><div class="decide-title">怎么处理？</div>' +
+      '<div class="decide-row"><button class="btn ok" data-act="supersede" data-id="' + esc(c.id) + '">用新候选替换旧记忆</button>' +
+      '<span class="decide-hint">写入新记忆；旧记忆 <code>' + esc(cm.id) + '</code> 标为 superseded，保留历史但不再参与检索。</span></div>' +
+      '<div class="decide-row"><button class="btn" data-act="promote" data-id="' + esc(c.id) + '">两个都保留（仍要新增）</button>' +
+      '<span class="decide-hint">新增一条 active 记忆，旧记忆保持 active；两条都会出现在检索里，可能重复。</span></div>' +
+      '<div class="decide-row"><button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝新候选</button>' +
+      '<span class="decide-hint">不写入任何记忆，旧记忆保持不变。</span></div></div></div>';
+  }
+  if (st === "pending") {
+    return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' + evidence +
+      '<div class="decide"><div class="decide-row"><button class="btn ok" data-act="promote" data-id="' + esc(c.id) + '">通过并写入</button>' +
+      '<span class="decide-hint">写入精选记忆库；之后会参与检索与自动注入。</span></div>' +
+      '<div class="decide-row"><button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝</button>' +
+      '<span class="decide-hint">不写入，只保留在候选记录里。</span></div></div></div>';
+  }
+  if (st === "rejected") {
+    return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
+      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">拒绝原因：' + esc(c.reason) + '</div>' : "") + evidence +
+      '<div class="decide"><div class="decide-row"><button class="btn ok" data-act="promote" data-id="' + esc(c.id) + '">重新通过并写入</button>' +
+      '<span class="decide-hint">验证门拒绝过这条；仅当你人工确认内容属实且长期有效时使用。</span></div></div></div>';
+  }
+  const conflictLink = conflictId ? '<button class="btn" data-view="' + esc(conflictId) + '">查看冲突记忆</button>' : "";
+  return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
+    (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">原因：' + esc(c.reason) + '</div>' : "") + evidence +
+    (conflictLink ? '<div style="margin-top:6px">' + conflictLink + '</div>' : '') + '</div>';
+}
 function renderCandidateList(cands) {
   const shown = cands.filter(c => candFilter === "all" || (c.status || "pending") === candFilter);
-  $("#cand-list").innerHTML = shown.length ? shown.map(c => {
-    const st = c.status || "pending";
-    const evidence = (c.evidence || []).map(e => '<blockquote>' + esc(e.quote) + '<div style="font-size:10.5px;margin-top:2px">session ' + esc(e.session_id) + '</div></blockquote>').join("");
-    const conflictId = (c.reason || "").startsWith("overlaps:") ? c.reason.slice(9) : "";
-    const actions = (st === "pending" || st === "conflict")
-      ? '<div class="cand-actions">' +
-        (st === "conflict" ? '<button class="btn ok" data-act="supersede" data-id="' + esc(c.id) + '">替换冲突记忆</button>' : '') +
-        '<button class="btn' + (st === "conflict" ? "" : " ok") + '" data-act="promote" data-id="' + esc(c.id) + '">' + (st === "conflict" ? "仍要新增" : "通过并写入") + '</button>' +
-        '<button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝</button>' +
-        (conflictId ? '<button class="btn" data-view="' + esc(conflictId) + '">查看冲突记忆</button>' : "") + '</div>'
-      : "";
-    return '<div class="cand-card"><div class="cand-top">' + statusBadge(st) + typeBadge(c.type || "note") +
-      '<span class="cand-title">' + esc(c.title) + '</span><span class="badge">conf ' + esc(c.confidence) + '</span></div>' +
-      '<div class="cand-content">' + esc(c.content) + '</div>' +
-      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">原因：' + esc(c.reason) + '</div>' : "") +
-      evidence + actions + '</div>';
-  }).join("") : '<div class="empty">当前没有候选记忆</div>';
+  $("#cand-list").innerHTML = shown.length ? shown.map(renderCandidateCard).join("") : '<div class="empty">当前没有候选记忆</div>';
   $$("#cand-list button[data-act]").forEach(b => b.addEventListener("click", async () => {
     try {
       await api("/api/candidates/" + encodeURIComponent(b.dataset.id) + "/" + b.dataset.act, {method: "POST"});
