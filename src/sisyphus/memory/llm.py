@@ -60,4 +60,31 @@ class LLMClient:
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"LLM API error {e.code}: {e.read().decode()}")
         except urllib.error.URLError as e:
+            # Some Python installs lack a usable CA bundle (SSL: CERTIFICATE_VERIFY_FAILED).
+            # Fall back to the system curl, which uses the OS trust store.
+            reason = str(getattr(e, "reason", e))
+            if "CERTIFICATE" in reason.upper() or "SSL" in reason.upper():
+                return self._chat_via_curl(body)
             raise TimeoutError(f"LLM request failed: {e.reason}")
+
+    def _chat_via_curl(self, body: bytes) -> str:
+        import shutil
+        import subprocess
+
+        curl = shutil.which("curl")
+        if not curl:
+            raise RuntimeError("LLM request failed: TLS error and curl is not available")
+        proc = subprocess.run(
+            [curl, "-sS", "-m", str(self.timeout), "-X", "POST",
+             f"{self.base_url}/chat/completions",
+             "-H", "Content-Type: application/json",
+             "-H", f"Authorization: Bearer {self.api_key}",
+             "--data-binary", "@-"],
+            input=body.decode(), capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"curl failed: {proc.stderr.strip()[:200]}")
+        data = json.loads(proc.stdout)
+        if "choices" not in data:
+            raise RuntimeError(f"LLM API error: {str(data)[:300]}")
+        return data["choices"][0]["message"]["content"]

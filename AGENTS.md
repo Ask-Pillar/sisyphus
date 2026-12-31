@@ -25,7 +25,7 @@ sisyphus/
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（477 passed）
+├── tests/                 ← pytest 回归测试（512 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -89,11 +89,18 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 - 工具以 `mcp__sisyphus__<tool>` 暴露（15 个）。DSH 无 OpenCode 式 `context` 自动注入，但 mcp-client 会把 server `initialize.instructions` 加入系统提示词，靠其引导模型主动调 `search_memory` / `get_context` / `search_sessions` / `write_memory`。
 - desktop profile 由 Electron 应用独占，CLI 不能 `--profile desktop`；验证 patch 语法用 `--profile web --patch <file> --dump-config`。
 
+## 自动学习 / 候选层
+
+- `python3 -m sisyphus.memory.session_log backfill-opencode` 把 opencode.db 的历史会话回填到 `~/.omo/sessions`（幂等，2026-12-31 已回填 44 个 root 会话 / 2021 轮）。
+- `python3 -m sisyphus.memory.candidates extract --limit N [--since DATE]` 用离线 LLM 从归档轮次抽取候选到 `~/.omo/candidates/candidates.jsonl`；默认只生成 `pending`，加 `--apply` 才会把通过验证门的候选写入 MemoryStore。
+- 验证门：逐字引文必须出现在原轮次；拒绝 PID/进度等易变状态与“不确定/猜测”等措辞；与已有记忆高度重叠的候选标 `conflict`（不自动覆盖）。候选层只读审计，不参与检索。
+- 当前已实装候选层 + 验证门；冲突消解/时效/回滚（schema v2）尚未上线。
+
 ## 测试
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 478 passed
+python3 -m pytest -q          # 当前 512 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。

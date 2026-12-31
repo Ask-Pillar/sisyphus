@@ -262,3 +262,53 @@ console.log('ok');
         assert "归档验证的问题 Electron" in content
         assert "归档验证的回答 固定 43.0.0" in content
         assert "hidden" not in content
+
+
+class TestBackfillOpenCode:
+    def _make_db(self, path):
+        import sqlite3
+        conn = sqlite3.connect(path)
+        conn.executescript(
+            """
+            CREATE TABLE session_v2 (
+                id TEXT PRIMARY KEY, project_id TEXT NOT NULL, slug TEXT NOT NULL,
+                directory TEXT NOT NULL, title TEXT NOT NULL, version TEXT NOT NULL,
+                time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, parent_id TEXT
+            );
+            CREATE TABLE session_message (
+                id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL,
+                seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL
+            );
+            CREATE TABLE session_part (
+                message_id TEXT NOT NULL, session_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
+                type TEXT NOT NULL, call_id TEXT, time_created INTEGER NOT NULL,
+                time_updated INTEGER NOT NULL, data TEXT NOT NULL
+            );
+            """
+        )
+        conn.execute("INSERT INTO session_v2 VALUES ('s1','p','slug','/tmp','Old session','2',1000,2000,NULL)")
+        conn.execute("INSERT INTO session_message VALUES ('u1','s1','user',1,1000,1000,?)",
+                     (json.dumps({"time": {"created": 1000}, "text": "历史问题"}),))
+        conn.execute("INSERT INTO session_message VALUES ('a1','s1','assistant',2,1500,1500,?)",
+                     (json.dumps({"time": {"created": 1500}, "finish": "stop"}),))
+        conn.execute("INSERT INTO session_part VALUES ('a1','s1',0,'text',NULL,1500,1500,?)",
+                     (json.dumps({"type": "text", "text": "历史回答"}),))
+        conn.execute("INSERT INTO session_part VALUES ('a1','s1',1,'reasoning',NULL,1500,1500,?)",
+                     (json.dumps({"type": "reasoning", "text": "hidden"}),))
+        conn.execute("INSERT INTO session_message VALUES ('i1','s1','idle',3,1600,1600,?)",
+                     (json.dumps({"time": {"created": 1600}}),))
+        conn.commit()
+        conn.close()
+        return path
+
+    def test_backfill_archives_turns_idempotently(self, tmp_path):
+        from sisyphus.memory.session_log import backfill_opencode_db
+        db = self._make_db(tmp_path / "opencode.db")
+        sdir = tmp_path / "sessions"
+        first = backfill_opencode_db(db_path=db, sessions_dir=sdir)
+        assert first["archived_turns"] == 1
+        content = (sdir / "1970-01-01.md").read_text(encoding="utf-8")
+        assert "历史问题" in content and "历史回答" in content
+        assert "hidden" not in content
+        second = backfill_opencode_db(db_path=db, sessions_dir=sdir)
+        assert second["archived_turns"] == 0

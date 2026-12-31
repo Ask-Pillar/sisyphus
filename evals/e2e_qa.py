@@ -326,7 +326,7 @@ def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42, max_abs
 
 def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
         out_path: Path, seed: int, resume: bool, max_abs: int = 30, only_abs: bool = False,
-        context_mode: str = "passage") -> Dict[str, Any]:
+        context_mode: str = "passage", context_chars: int = 6000) -> Dict[str, Any]:
     path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     cases = select_cases(data, limit, seed, max_abs)
@@ -351,7 +351,7 @@ def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
         if no_retrieval:
             context, hit, found_ids = "", False, []
         else:
-            context, hit, found_ids = retrieve_context(inst, top_k, context_mode=context_mode)
+            context, hit, found_ids = retrieve_context(inst, top_k, max_chars=context_chars, context_mode=context_mode)
         ans = llm.chat(build_answer_messages(inst["question"], context, inst.get("question_date", "")))
         jp = judge_prompt(inst.get("question_type", ""), inst["question"], str(inst.get("answer", "")),
                           ans["content"], abstention=abstention)
@@ -428,6 +428,7 @@ def main():
     ap.add_argument("--opencode-model", default="opencode/deepseek-v4.1-flash-free")
     ap.add_argument("--opencode-home", default="/tmp/sisyphus-e2e-opencode-home")
     ap.add_argument("--context-mode", choices=["passage", "head"], default="passage")
+    ap.add_argument("--context-chars", type=int, default=6000)
     args = ap.parse_args()
 
     if args.backend == "opencode":
@@ -444,7 +445,7 @@ def main():
 
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
     result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume,
-                 args.max_abs, args.only_abs, args.context_mode)
+                 args.max_abs, args.only_abs, args.context_mode, args.context_chars)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 

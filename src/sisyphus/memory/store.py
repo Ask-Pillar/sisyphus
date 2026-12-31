@@ -96,6 +96,7 @@ class MemoryStore:
         source: str = "",
         session_id: str = "",
         types: Optional[List[str]] = None,
+        evidence: Optional[List[str]] = None,
     ) -> Memory:
         _types = types or ([type] if type else [])
         mem = Memory(
@@ -111,6 +112,7 @@ class MemoryStore:
             status=status,
             source=source,
             session_id=session_id,
+            evidence=evidence or [],
         )
         self._write_topic(mem)
         self._rebuild_index()

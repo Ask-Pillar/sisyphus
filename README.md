@@ -48,6 +48,31 @@ python3 -m sisyphus.server.hook_context   # stdin JSON → stdout 单行 JSON {c
 
 DSH 0.2.2-rc.2 桌面版自带 `@deepseek-ai/dsh-mcp-client`。在 `~/.dsh/profiles/desktop/cordis.patch.yml` 追加一项 `insert`（`id: mcp-sisyphus`、`name: '@deepseek-ai/dsh-mcp-client'`、`config.serverName: sisyphus`、`transport: stdio`、`command` 绝对路径 Python、`args: [-m, sisyphus.server.mcp]`、`env` 带 `PYTHONPATH`/`SISYPHUS_MEMORY_DIR`、`cwd: !!js process.cwd()`），保存后桌面版热重载并启动 MCP 子进程，新建 DSH 会话即可看到 15 个 `mcp__sisyphus__*` 工具。DSH 没有自动注入 hook，靠 MCP `initialize.instructions` 引导模型主动检索/写入。
 
+## 自动学习（候选层：抽取 → 验证 → 晋升）
+
+```
+归档 ~/.omo/sessions/ ──LLM 离线抽取──▶ ~/.omo/candidates/candidates.jsonl
+        │                                   │ 证据校验 / 临时状态拒绝 / 去重 / 冲突检测
+        ▼                                   ▼
+MemoryStore ~/.omo/memory/  ◀── promote_pending（仅通过验证且无冲突）── 候选
+```
+
+```bash
+# 回填旧 OpenCode 会话到归档（幂等）
+python3 -m sisyphus.memory.session_log backfill-opencode
+# 抽取（默认只生成 pending 候选，不写精选库）
+python3 -m sisyphus.memory.candidates extract --limit 20 --since 2026-12-29
+# 人工查看 / 处理
+python3 -m sisyphus.memory.candidates list --status pending
+python3 -m sisyphus.memory.candidates set-status <id> rejected
+# 通过验证且与已有记忆不冲突的候选晋升（--apply）
+python3 -m sisyphus.memory.candidates extract --limit 20 --apply
+```
+
+LLM 配置走 `SISYPHUS_LLM_API_KEY` / `SISYPHUS_LLM_BASE_URL` / `SISYPHUS_LLM_MODEL`；
+验证门要求逐字引文出现在原轮次中、拒绝 PID/进度等易变状态和不确定措辞、
+与已有记忆高度重叠的候选标为 `conflict` 不自动写入。
+
 ## MCP 工具
 
 `python3 -m sisyphus.server.mcp`（stdio，15 个工具）：

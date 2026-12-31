@@ -351,21 +351,133 @@ def search_sessions(
     return results
 
 
+def _content_text(content: Any) -> str:
+    """Extract visible text from an OpenCode inline content array."""
+    if isinstance(content, str):
+        return content.strip()
+    if not isinstance(content, list):
+        return ""
+    parts: List[str] = []
+    for part in content:
+        if isinstance(part, str):
+            parts.append(part)
+        elif isinstance(part, dict) and part.get("type", "text") in ("text", ""):
+            value = part.get("text")
+            if isinstance(value, str):
+                parts.append(value)
+    return "\n".join(item for item in parts if item and item.strip()).strip()
+
+
+def backfill_opencode_db(
+    db_path: Optional[Path] = None,
+    sessions_dir: Optional[Path] = None,
+    include_children: bool = False,
+    max_sessions: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Backfill historical OpenCode sessions (opencode.db) into the raw archive.
+
+    Reads session_v2 + session_message + session_part read-only and converts each
+    session into the message list expected by archive_messages(). Idempotent:
+    already-archived turns are skipped via the normal archive state file.
+    """
+    import sqlite3
+
+    db = Path(db_path).expanduser() if db_path else Path.home() / ".local/share/opencode/opencode.db"
+    if not db.exists():
+        raise FileNotFoundError(f"opencode db not found: {db}")
+    sdir = Path(sessions_dir).expanduser() if sessions_dir else sessions_dir_from_memory()
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        where = "" if include_children else "WHERE s.parent_id IS NULL"
+        sessions = conn.execute(
+            f"SELECT s.id, s.title, s.parent_id FROM session_v2 s {where} ORDER BY s.time_created"
+        ).fetchall()
+        if max_sessions:
+            sessions = sessions[-max_sessions:]
+        totals: Dict[str, Any] = {"sessions": 0, "archived_turns": 0, "files": set()}
+        for session in sessions:
+            sid = session["id"]
+            messages = conn.execute(
+                "SELECT id, type, seq, time_created, data FROM session_message WHERE session_id = ? ORDER BY seq",
+                (sid,),
+            ).fetchall()
+            parts_by_message: Dict[str, List[sqlite3.Row]] = {}
+            for part in conn.execute(
+                "SELECT message_id, type, data FROM session_part WHERE session_id = ? ORDER BY message_id, ordinal",
+                (sid,),
+            ):
+                parts_by_message.setdefault(part["message_id"], []).append(part)
+
+            converted: List[Dict[str, Any]] = []
+            for message in messages:
+                try:
+                    data = json.loads(message["data"] or "{}")
+                except Exception:
+                    data = {}
+                mtype = message["type"]
+                ts = (data.get("time") or {}).get("created") or message["time_created"]
+                if mtype == "user":
+                    text = data.get("text") if isinstance(data.get("text"), str) else _content_text(data.get("content"))
+                    if isinstance(text, str) and text.strip():
+                        converted.append({"id": message["id"], "role": "user", "type": "user",
+                                          "text": text, "time": {"created": ts}})
+                elif mtype == "assistant":
+                    texts: List[str] = []
+                    inline = _content_text(data.get("content"))
+                    if inline:
+                        texts.append(inline)
+                    for part in parts_by_message.get(message["id"], []):
+                        if part["type"] != "text":
+                            continue
+                        try:
+                            pd = json.loads(part["data"] or "{}")
+                        except Exception:
+                            pd = {}
+                        if isinstance(pd.get("text"), str) and pd["text"].strip():
+                            texts.append(pd["text"])
+                    converted.append({
+                        "id": message["id"], "role": "assistant", "type": "assistant",
+                        "text": "\n".join(texts).strip(), "finish": data.get("finish"),
+                        "time": {"created": ts},
+                    })
+                elif mtype == "idle":
+                    converted.append({"type": "idle", "time": {"created": ts}})
+            result = archive_messages(converted, session_id=sid, sessions_dir=sdir)
+            totals["sessions"] += 1
+            totals["archived_turns"] += int(result.get("archived", 0))
+            totals["files"].update(result.get("files", []))
+        totals["files"] = sorted(totals["files"])
+        return totals
+    finally:
+        conn.close()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Tiny CLI: `ingest` (JSON messages on stdin) or `search <query>`."""
     import argparse
     import sys
 
     parser = argparse.ArgumentParser(description="Sisyphus raw session archive")
-    parser.add_argument("command", choices=["ingest", "search"])
+    parser.add_argument("command", choices=["ingest", "search", "backfill-opencode"])
     parser.add_argument("query", nargs="?", default="")
     parser.add_argument("--session", default="")
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--days", type=int, default=None)
     parser.add_argument("--sessions-dir", default=None)
+    parser.add_argument("--db", default=None)
+    parser.add_argument("--include-children", action="store_true")
+    parser.add_argument("--max-sessions", type=int, default=None)
     args = parser.parse_args(argv)
 
     sdir = Path(args.sessions_dir).expanduser() if args.sessions_dir else None
+    if args.command == "backfill-opencode":
+        totals = backfill_opencode_db(db_path=Path(args.db) if args.db else None,
+                                      sessions_dir=sdir,
+                                      include_children=args.include_children,
+                                      max_sessions=args.max_sessions)
+        sys.stdout.write(json.dumps(totals, ensure_ascii=False) + "\n")
+        return 0
     if args.command == "ingest":
         raw = sys.stdin.read()
         try:
