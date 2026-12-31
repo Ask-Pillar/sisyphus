@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import re
 import os
 import random
 import subprocess
@@ -329,10 +330,22 @@ def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42, max_abs
     return selected_fact + selected_abs
 
 
+_EXTENDED_HINT = re.compile(
+    r"average|mean|total|sum|order|earliest|latest|how many different|combined|both|"
+    r"difference|compare|oldest|youngest|happened first|suggestions|recommendations|ideas|ways to",
+    re.I,
+)
+
+
+def should_use_extended(question: str) -> bool:
+    """Heuristic: multi-session aggregation / comparison / preference questions benefit from more context."""
+    return bool(_EXTENDED_HINT.search(question or ""))
+
+
 def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
         out_path: Path, seed: int, resume: bool, max_abs: int = 30, only_abs: bool = False,
         context_mode: str = "passage", context_chars: int = 6000,
-        only_failed_from: str = "") -> Dict[str, Any]:
+        only_failed_from: str = "", adaptive: bool = False) -> Dict[str, Any]:
     path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     cases = select_cases(data, limit, seed, max_abs)
@@ -358,10 +371,13 @@ def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
         if qid in done_ids:
             continue
         abstention = "_abs" in str(qid)
+        use_extended = adaptive and should_use_extended(inst.get("question", ""))
+        use_top_k = 10 if use_extended else top_k
+        use_chars = 12000 if use_extended else context_chars
         if no_retrieval:
             context, hit, found_ids = "", False, []
         else:
-            context, hit, found_ids = retrieve_context(inst, top_k, max_chars=context_chars, context_mode=context_mode)
+            context, hit, found_ids = retrieve_context(inst, use_top_k, max_chars=use_chars, context_mode=context_mode)
         ans = llm.chat(build_answer_messages(inst["question"], context, inst.get("question_date", "")))
         jp = judge_prompt(inst.get("question_type", ""), inst["question"], str(inst.get("answer", "")),
                           ans["content"], abstention=abstention)
@@ -371,6 +387,7 @@ def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
             "id": qid, "category": inst.get("question_type"), "abstention": abstention,
             "query": inst["question"], "gold": inst.get("answer", ""),
             "context_chars": len(context), "retrieval_hit": hit, "returned_ids": found_ids,
+            "adaptive_extended": bool(use_extended),
             "answer": ans["content"], "answer_usage": ans["usage"],
             "answer_latency_ms": ans["latency_ms"],
             "judge": judge["content"], "judge_label": label, "judge_latency_ms": judge["latency_ms"],
@@ -440,6 +457,7 @@ def main():
     ap.add_argument("--context-mode", choices=["passage", "head"], default="passage")
     ap.add_argument("--context-chars", type=int, default=6000)
     ap.add_argument("--only-failed-from", default="", help="rerun only ids with judge_label=false in this result JSON")
+    ap.add_argument("--adaptive", action="store_true", help="use top_k=10/12k only for aggregation/comparison/preference questions")
     args = ap.parse_args()
 
     if args.backend == "opencode":
@@ -456,7 +474,8 @@ def main():
 
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
     result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume,
-                 args.max_abs, args.only_abs, args.context_mode, args.context_chars, args.only_failed_from)
+                 args.max_abs, args.only_abs, args.context_mode, args.context_chars, args.only_failed_from,
+                 args.adaptive)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 

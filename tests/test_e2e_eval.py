@@ -72,3 +72,14 @@ def test_answer_prompt_encourages_combining_and_computation():
     assert "arithmetic" in system
     assert "not mentioned in the memory" in system
     assert "2026-01-01" in msgs[1]["content"]
+
+
+def test_should_use_extended_heuristics():
+    import sys
+    from pathlib import Path as _P
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "evals"))
+    from e2e_qa import should_use_extended
+    assert should_use_extended("What is the average age of me and my parents?")
+    assert should_use_extended("Which event happened first?")
+    assert not should_use_extended("At which university did I present a poster?")
+    assert not should_use_extended("How many engineers do I lead?")
