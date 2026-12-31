@@ -73,6 +73,22 @@ LLM 配置走 `SISYPHUS_LLM_API_KEY` / `SISYPHUS_LLM_BASE_URL` / `SISYPHUS_LLM_M
 验证门要求逐字引文出现在原轮次中、拒绝 PID/进度等易变状态和不确定措辞、
 与已有记忆高度重叠的候选标为 `conflict` 不自动写入。
 
+## 人类可读仪表盘（Web UI）
+
+MCP 是给模型用的 stdio 协议；给**人看的**配套页面是同一个仓库里的零依赖本地 Web 服务：
+
+```bash
+python3 -m sisyphus.server.webapp --port 8765
+# 浏览器打开 http://127.0.0.1:8765/
+```
+
+页面（只绑定 127.0.0.1，不修改文件除了审核动作）：
+- **概览**：记忆总数/活跃数、归档轮次、候选状态、快照、评测摘要
+- **记忆**：搜索/按类型过滤，点击查看完整内容、证据、supersede/TTL 字段
+- **候选**：查看 pending/conflict 候选及其证据，可人工「通过并写入」或「拒绝」
+- **会话归档**：全文搜索 `~/.omo/sessions` 的原始对话
+- **评测**：`evals/*.json` 的最新指标
+
 ## MCP 工具
 
 `python3 -m sisyphus.server.mcp`（stdio，15 个工具）：

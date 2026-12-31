@@ -25,7 +25,7 @@ sisyphus/
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（515 passed）
+├── tests/                 ← pytest 回归测试（519 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -89,6 +89,12 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 - 工具以 `mcp__sisyphus__<tool>` 暴露（15 个）。DSH 无 OpenCode 式 `context` 自动注入，但 mcp-client 会把 server `initialize.instructions` 加入系统提示词，靠其引导模型主动调 `search_memory` / `get_context` / `search_sessions` / `write_memory`。
 - desktop profile 由 Electron 应用独占，CLI 不能 `--profile desktop`；验证 patch 语法用 `--profile web --patch <file> --dump-config`。
 
+## 人类可读仪表盘（Web）
+
+- `python3 -m sisyphus.server.webapp --port 8765` → `http://127.0.0.1:8765/`（零依赖 stdlib HTTP 服务，只绑定 127.0.0.1）。
+- 页面：概览（记忆/归档/候选/快照/评测）、记忆搜索与详情、候选审核（通过写入/拒绝）、原始会话搜索、评测结果。
+- MCP（stdio）面向模型，Web 页面面向人，两者读写同一批 `~/.omo/` 文件。
+
 ## 自动学习 / 候选层
 
 - `python3 -m sisyphus.memory.session_log backfill-opencode` 把 opencode.db 的历史会话回填到 `~/.omo/sessions`（幂等，2026-12-31 已回填 44 个 root 会话 / 2021 轮）。
@@ -100,7 +106,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 515 passed
+python3 -m pytest -q          # 当前 519 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。

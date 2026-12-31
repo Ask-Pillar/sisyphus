@@ -314,6 +314,38 @@ def promote_pending(memory_store: MemoryStore, *, directory: Optional[Path] = No
     return {"promoted": promoted, "merged": merged, "conflicts": conflicts}
 
 
+def promote_candidate(candidate_id: str, memory_store: MemoryStore, *, directory: Optional[Path] = None,
+                      force: bool = True) -> Dict[str, Any]:
+    """Human-approved promotion of one candidate (force=True overrides the conflict park)."""
+    candidates = load_candidates(directory)
+    for cand in candidates:
+        if cand.get("id") != candidate_id:
+            continue
+        existing = memory_store.find_similar(title=cand.get("title", ""), types=[cand.get("type", "")])
+        if existing is not None:
+            cand["status"] = "merged"
+            cand["reason"] = f"already-exists:{existing.id}"
+            cand["updated_at"] = datetime.now().astimezone().isoformat()
+            save_candidates(candidates, directory)
+            return {"ok": True, "status": "merged", "memory_id": existing.id}
+        if not force:
+            conflict = find_conflict(memory_store, cand)
+            if conflict is not None:
+                return {"ok": False, "error": f"conflict with {conflict.id}"}
+        evidence = [f"{e.get('session_id', '')}|{e.get('quote', '')}" for e in cand.get("evidence", [])]
+        session_id = (cand.get("evidence") or [{}])[0].get("session_id", "")
+        memory = memory_store.create_if_new(
+            title=cand.get("title", ""), type=cand.get("type", "lesson"), content=cand.get("content", ""),
+            tags=list(cand.get("tags") or []) + ["auto"], importance=6,
+            source=cand.get("extractor", "auto_extracted"), session_id=session_id, evidence=evidence,
+        )
+        cand["status"] = "promoted"
+        cand["updated_at"] = datetime.now().astimezone().isoformat()
+        save_candidates(candidates, directory)
+        return {"ok": True, "status": "promoted", "memory_id": memory.id}
+    return {"ok": False, "error": "candidate not found"}
+
+
 # ---------------------------------------------------------------- CLI
 
 def _make_llm_client():
