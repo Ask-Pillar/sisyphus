@@ -49,6 +49,7 @@ def run(
     apply: bool = False,
     chat: Optional[Callable[[List[Dict[str, str]]], str]] = None,
     model: str = "auto",
+    verify: bool = True,
 ) -> Dict[str, Any]:
     sdir = Path(sessions_dir).expanduser() if sessions_dir else sessions_dir_from_memory()
     cdir = Path(candidates_dir).expanduser() if candidates_dir else default_candidates_dir(sdir)
@@ -89,6 +90,7 @@ def run(
             result = propose_candidates(
                 turns, chat, directory=cdir, model=model,
                 batch_size=batch_size, sleep_between=sleep_between, turn_keys=keys,
+                verify=verify,
             )
             new_keys = result.get("processed_keys", [])
             merged = sorted(processed | set(new_keys))
@@ -119,6 +121,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--sleep", type=float, default=2.0, help="seconds between LLM batches")
     parser.add_argument("--apply", action="store_true", help="promote gate-passing pending candidates")
+    parser.add_argument("--no-verify", action="store_true", help="skip the second-pass LLM quote verifier")
     parser.add_argument("--model", default="auto")
     args = parser.parse_args(argv)
     summary = run(
@@ -129,7 +132,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         include_opencode=not args.skip_opencode,
         include_dsh=not args.skip_dsh,
         limit=args.limit, batch_size=args.batch_size, sleep_between=args.sleep,
-        apply=args.apply, model=args.model,
+        apply=args.apply, model=args.model, verify=not args.no_verify,
     )
     print(json.dumps(summary, ensure_ascii=False))
     return 0

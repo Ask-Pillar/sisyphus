@@ -35,6 +35,14 @@ Rules:
 Return JSON only: {"memories": [{"turn": 1, "type": "lesson|decision|pattern|project_context|user_preference", "title": "...", "content": "...", "tags": ["..."], "quote": "..."}]}
 Return {"memories": []} if nothing is worth remembering."""
 
+
+VERIFY_SYSTEM = """You are a strict evidence verifier for a memory system.
+Given a candidate memory and one source turn, decide whether the source turn states or supports the candidate's key claims.
+Return JSON only:
+- If supported: {"supported": true, "quote": "<VERBATIM contiguous substring of the source turn (<=300 chars), copied exactly, no ellipsis>"}
+- If not supported: {"supported": false, "reason": "brief reason"}
+Do not invent, paraphrase, or stitch quotes; the quote must appear character-for-character in the source turn (whitespace may differ)."""
+
 _TRANSIENT_RE = re.compile(
     r"\bPID\s*[:=]?\s*\d+|\bpid\s*[:=]?\s*\d+|正在跑|正在运行|后台任务进度|进行中|正在进行|重跑中|临时端口",
     re.I,
@@ -199,6 +207,46 @@ def turn_key(turn: Dict[str, str]) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
+def _parse_json_object(text: str) -> Dict[str, Any]:
+    cleaned = (text or "").strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        data = json.loads(cleaned)
+    except Exception:
+        match = re.search(r"\{.*\}", cleaned, re.S)
+        if not match:
+            return {}
+        try:
+            data = json.loads(match.group(0))
+        except Exception:
+            return {}
+    return data if isinstance(data, dict) else {}
+
+
+def verify_candidate(item: Dict[str, Any], turn: Dict[str, str], chat) -> Tuple[bool, str, str]:
+    """Second-pass LLM check: find a verbatim quote that supports the candidate, or reject it."""
+    turn_text = f"User: {turn['user']}\nAssistant: {turn['assistant']}"
+    messages = [
+        {"role": "system", "content": VERIFY_SYSTEM},
+        {"role": "user", "content": (
+            "Candidate:\nTitle: " + str(item.get("title", "")) + "\nType: " + str(item.get("type", "")) +
+            "\nContent: " + str(item.get("content", "")) + "\n\nSource turn:\n" + turn_text
+        )},
+    ]
+    try:
+        raw = chat(messages)
+    except Exception:
+        return False, "", "verifier-call-failed"
+    data = _parse_json_object(raw)
+    if data.get("supported") is not True:
+        return False, "", str(data.get("reason") or "verifier-unsupported")
+    quote = str(data.get("quote", "")).strip()
+    if len(quote) < 8 or _normalize(quote) not in _normalize(turn_text):
+        return False, "", "verifier-quote-not-in-turn"
+    return True, quote, ""
+
+
 def _new_candidate_id() -> str:
     return "cand_" + uuid.uuid4().hex[:12]
 
@@ -212,11 +260,12 @@ def propose_candidates(
     batch_size: int = 4,
     sleep_between: float = 0.0,
     turn_keys: Optional[List[str]] = None,
+    verify: bool = True,
 ) -> Dict[str, Any]:
     """Run extraction over turns and append verified candidates to the candidate store."""
     existing = load_candidates(directory)
     by_key = {(c.get("type"), c.get("title")) for c in existing}
-    added = rejected = duplicated = 0
+    added = rejected = duplicated = verified = 0
     processed_keys: List[str] = []
     for start in range(0, len(turns), max(1, batch_size)):
         batch = turns[start:start + max(1, batch_size)]
@@ -236,6 +285,13 @@ def propose_candidates(
                 index = 0
             turn = batch[index]
             ok, problems, confidence = validate_candidate(item, turn)
+            if not ok and verify and set(problems) <= {"quote-not-in-turn", "quote-too-short"}:
+                ok_v, quote, _ = verify_candidate(item, turn, chat)
+                if ok_v:
+                    item = dict(item, quote=quote)
+                    ok, problems, confidence = validate_candidate(item, turn)
+                    if ok:
+                        verified += 1
             mtype = str(item.get("type", "lesson")).strip() or "lesson"
             if mtype not in MEMORY_TYPES:
                 mtype = "lesson"
@@ -268,7 +324,7 @@ def propose_candidates(
             time.sleep(sleep_between)
     save_candidates(existing, directory)
     return {"turns": len(turns), "candidates_added": added, "rejected": rejected,
-            "duplicates": duplicated, "processed_keys": processed_keys}
+            "duplicates": duplicated, "verified": verified, "processed_keys": processed_keys}
 
 
 # ---------------------------------------------------------------- promotion
@@ -484,6 +540,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ex.add_argument("--incremental", action="store_true", help="skip turns already processed (state file)")
     ex.add_argument("--state-file", default=None)
     ex.add_argument("--apply", action="store_true", help="promote verified candidates to the memory store")
+    ex.add_argument("--no-verify", action="store_true", help="skip the second-pass LLM quote verifier")
     ex.add_argument("--sessions-dir", default=None)
     ex.add_argument("--model", default=None)
 
@@ -514,7 +571,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         keys = [turn_key(t) for t in turns]
         result = propose_candidates(turns, client.chat, directory=directory, model=client.model,
                                     batch_size=args.batch_size, sleep_between=args.sleep,
-                                    turn_keys=keys if args.incremental else None)
+                                    turn_keys=keys if args.incremental else None,
+                                    verify=not args.no_verify)
         if args.incremental:
             new_keys = result.get("processed_keys", [])
             merged = sorted(processed | set(new_keys))

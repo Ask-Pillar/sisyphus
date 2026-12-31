@@ -187,3 +187,36 @@ def test_make_llm_client_reads_local_llm_json(tmp_path, monkeypatch):
     assert client.api_key == "k-test"
     assert client.base_url == "https://example.test/v1"
     assert client.model == "m-test"
+
+
+def _verifier_chat_factory(verifier_reply):
+    calls = {"n": 0}
+    def chat(messages):
+        calls["n"] += 1
+        system = messages[0]["content"]
+        if "strict evidence verifier" in system:
+            return verifier_reply
+        return json.dumps({"memories": [
+            {"turn": 1, "type": "lesson", "title": "Electron 固定 43.0.0",
+             "content": "Electron 必须固定 43.0.0；43.9.2 过不了 node-addon-require-builtin 指纹检查。",
+             "tags": ["electron"], "quote": "43.9.2 过不了指纹检查"},
+        ]})
+    return chat, calls
+
+
+def test_second_pass_verifier_rescues_paraphrased_quote(tmp_path):
+    verbatim = "43.9.2 过不了 node-addon-require-builtin 指纹检查"
+    chat, calls = _verifier_chat_factory(json.dumps({"supported": True, "quote": verbatim}, ensure_ascii=False))
+    out = propose_candidates([TURN], chat, directory=tmp_path / "c", model="test", verify=True)
+    assert out["candidates_added"] == 1 and out["verified"] == 1
+    assert calls["n"] == 2
+    cand = load_candidates(tmp_path / "c")[0]
+    assert cand["status"] == "pending" and cand["evidence"][0]["quote"] == verbatim
+
+
+def test_second_pass_verifier_rejects_unsupported(tmp_path):
+    chat, calls = _verifier_chat_factory(json.dumps({"supported": False, "reason": "not in turn"}))
+    out = propose_candidates([TURN], chat, directory=tmp_path / "c", model="test", verify=True)
+    assert out["candidates_added"] == 0 and out["rejected"] == 1
+    assert calls["n"] == 2
+    assert load_candidates(tmp_path / "c")[0]["status"] == "rejected"
