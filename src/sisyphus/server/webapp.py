@@ -708,6 +708,24 @@ const TYPES = {
   idea: ["想法", "#ffa657"], conversation: ["对话", "#a371f7"], reflection: ["反思", "#f85149"],
   compressed: ["压缩", "#7d8590"], fix: ["修复", "#f778ba"]
 };
+const STATUS_LABELS = {all: "全部", pending: "待审核", conflict: "冲突", promoted: "已写入", merged: "已合并", rejected: "已拒绝"};
+const REASON_LABELS = {
+  "quote-not-in-turn": "引文未逐字命中原文",
+  "progress-report": "进度/计划类内容",
+  "transient-state": "包含易变状态",
+  "uncertain": "含不确定措辞",
+  "question": "标题是疑问句",
+  "quote-too-short": "引文过短",
+  "empty": "标题或内容为空",
+  "title-too-long": "标题过长"
+};
+function reasonLabel(reason) {
+  if (!reason) return "";
+  if (reason.startsWith("overlaps:")) return "与现有记忆 " + reason.slice(9) + " 高度重叠";
+  if (reason.startsWith("supersedes:")) return "已替换旧记忆 " + reason.slice(11);
+  if (reason.startsWith("already-exists:")) return "已存在相同记忆 " + reason.slice(15);
+  return reason.split(",").map(r => REASON_LABELS[r] || r).join("、");
+}
 const EVAL_LABELS = {
   "baseline-results.json": "私有检索集 (30)",
   "public_results_locomo_1986.json": "LoCoMo 检索 (1986)",
@@ -979,13 +997,13 @@ async function loadCandidatesPage() {
   cands.forEach(c => { const s = c.status || "pending"; counts[s] = (counts[s] || 0) + 1; });
   $("#content").innerHTML =
     '<div class="chips">' + statuses.map(s => '<span class="chip ' + (candFilter === s ? "active" : "") + '" data-status="' + s + '">' +
-      (s === "all" ? "全部" : s) + ' ' + (s === "all" ? cands.length : (counts[s] || 0)) + '</span>').join("") + '</div><div id="cand-list"></div>';
+      (STATUS_LABELS[s] || s) + ' ' + (s === "all" ? cands.length : (counts[s] || 0)) + '</span>').join("") + '</div><div id="cand-list"></div>';
   $$(".chip", $("#content")).forEach(ch => ch.addEventListener("click", () => { candFilter = ch.dataset.status; loadCandidatesPage(); }));
   renderCandidateList(cands);
 }
 function statusBadge(s) {
   const cls = {promoted: "green", rejected: "red", conflict: "amber", pending: "purple", merged: "green"}[s] || "";
-  return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
+  return '<span class="badge ' + cls + '">' + esc(STATUS_LABELS[s] || s) + '</span>';
 }
 function toast(msg) {
   const t = $("#toast");
@@ -1036,7 +1054,7 @@ function renderCandidateCard(c) {
     else if (cm) extra = "旧记忆 " + esc(cm.id) + " 仍保持 active（两条并存）";
     else extra = "新记忆已写入精选库，可被检索";
     return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
-      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">记录：' + esc(c.reason) + '</div>' : "") +
+      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">记录：' + esc(reasonLabel(c.reason)) + '</div>' : "") +
       '<div class="decide"><div class="decide-row">' +
       (mid ? '<button class="btn" data-view="' + esc(mid) + '">查看记忆 ' + esc(mid) + '</button>' : "") +
       (st === "promoted" ? '<button class="btn bad" data-act="undo" data-id="' + esc(c.id) + '">撤销写入</button>' : "") +
@@ -1044,13 +1062,13 @@ function renderCandidateCard(c) {
   }
   if (st === "rejected") {
     return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
-      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">拒绝原因：' + esc(c.reason) + '</div>' : "") + evidence +
+      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">拒绝原因：' + esc(reasonLabel(c.reason)) + '</div>' : "") + evidence +
       '<div class="decide"><div class="decide-row"><button class="btn ok" data-act="promote" data-id="' + esc(c.id) + '">重新通过并写入</button>' +
       '<span class="decide-hint">验证门拒绝过这条；仅当你人工确认内容属实且长期有效时使用。</span></div></div></div>';
   }
   const conflictLink = conflictId ? '<button class="btn" data-view="' + esc(conflictId) + '">查看冲突记忆</button>' : "";
   return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
-    (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">原因：' + esc(c.reason) + '</div>' : "") + evidence +
+    (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">原因：' + esc(reasonLabel(c.reason)) + '</div>' : "") + evidence +
     (conflictLink ? '<div style="margin-top:6px">' + conflictLink + '</div>' : '') + '</div>';
 }
 function renderCandidateList(cands) {

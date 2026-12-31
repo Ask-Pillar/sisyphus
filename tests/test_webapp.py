@@ -56,7 +56,9 @@ def test_webapp_endpoints(tmp_path):
     server, port = _start(tmp_path)
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as resp:
-            assert "Sisyphus 记忆系统" in resp.read().decode("utf-8")
+            html = resp.read().decode("utf-8")
+            assert "Sisyphus 记忆系统" in html
+            assert "已拒绝" in html and "待审核" in html
         overview = _get(port, "/api/overview")
         assert overview["memories"]["total"] >= 1
         assert overview["archive"]["turns"] == 1
