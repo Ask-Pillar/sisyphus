@@ -25,7 +25,7 @@ sisyphus/
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（512 passed）
+├── tests/                 ← pytest 回归测试（515 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -94,13 +94,13 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 - `python3 -m sisyphus.memory.session_log backfill-opencode` 把 opencode.db 的历史会话回填到 `~/.omo/sessions`（幂等，2026-12-31 已回填 44 个 root 会话 / 2021 轮）。
 - `python3 -m sisyphus.memory.candidates extract --limit N [--since DATE]` 用离线 LLM 从归档轮次抽取候选到 `~/.omo/candidates/candidates.jsonl`；默认只生成 `pending`，加 `--apply` 才会把通过验证门的候选写入 MemoryStore。
 - 验证门：逐字引文必须出现在原轮次；拒绝 PID/进度等易变状态与“不确定/猜测”等措辞；与已有记忆高度重叠的候选标 `conflict`（不自动覆盖）。候选层只读审计，不参与检索。
-- 当前已实装候选层 + 验证门；冲突消解/时效/回滚（schema v2）尚未上线。
+- 已实装生命周期（schema v2）：Memory 新增 valid_from/valid_to/supersedes/superseded_by/confidence/last_verified_at/ttl_days；`MemoryStore.supersede(old,new)` 保留历史并让旧记忆退出检索；`expire()` 把 TTL 过期记忆标 stale；`python3 -m sisyphus.memory.lifecycle snapshot|list|restore|expire` 提供快照/回滚。
 
 ## 测试
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 512 passed
+python3 -m pytest -q          # 当前 515 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。

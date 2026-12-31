@@ -707,7 +707,7 @@ class ContextRetriever:
 
         result = self._retrieve_default(query, top_k)
         if not result and query.strip():
-            all_mems = self.store.list()
+            all_mems = [m for m in self.store.list() if m.status not in ("superseded", "stale")]
             if all_mems:
                 bm = BM25Ranker(all_mems, k1=1.2, b=0.75)
                 bm_results = bm.search(query, top_k=top_k)
@@ -727,7 +727,7 @@ class ContextRetriever:
         all_mems = list({m.id: m for m in self.store.list() + self.refined.list_refined()}.values())
         candidates = [
             m for m in all_mems
-            if not m.deleted and not m.dismissed
+            if not m.deleted and not m.dismissed and m.status not in ("superseded", "stale")
         ]
         relevant = self._filter_relevant([(m, 0.0) for m in candidates], query)
         if not relevant:
@@ -824,8 +824,8 @@ class ContextRetriever:
         else:
             types = _collect_types(self.store, self.refined)
 
-        all_raw = self.store.list()
-        all_refined = self.refined.list_refined()
+        all_raw = [m for m in self.store.list() if m.status not in ("superseded", "stale")]
+        all_refined = [m for m in self.refined.list_refined() if m.status not in ("superseded", "stale")]
 
         cutoff = _now_cutoff_7d()
         hot_raw = [m for m in all_raw if m.created_at and _parse_dt(m.created_at) >= cutoff]

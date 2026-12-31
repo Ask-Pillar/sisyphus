@@ -10,7 +10,7 @@ import uuid
 import hashlib
 import yaml
 from dataclasses import dataclass, field, asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, List
 
@@ -36,6 +36,14 @@ class Memory:
     # Refined-layer fields
     evidence: list[str] = field(default_factory=list)
     compressed_from: list[str] = field(default_factory=list)
+    # Lifecycle / self-correction (schema v2)
+    valid_from: str = ""
+    valid_to: str = ""
+    supersedes: str = ""
+    superseded_by: str = ""
+    confidence: float = 0.0
+    last_verified_at: str = ""
+    ttl_days: int = 0
     trigger: str = ""
     input_count: int = 0
     llm_calls: int = 0
@@ -219,6 +227,55 @@ class MemoryStore:
         self._write_topic(mem)
         return mem
 
+    def supersede(self, old_id: str, new_id: str, now: Optional[str] = None) -> bool:
+        """Mark old_id superseded by new_id (self-correction with history kept)."""
+        old = self.get(old_id)
+        new = self.get(new_id)
+        if old is None or new is None or old_id == new_id:
+            return False
+        ts = now or _now()
+        old.status = "superseded"
+        old.superseded_by = new_id
+        old.valid_to = ts
+        old.updated_at = ts
+        new.supersedes = old_id
+        new.valid_from = new.valid_from or ts
+        new.status = "active"
+        new.updated_at = ts
+        self._write_topic(old)
+        self._write_topic(new)
+        self._rebuild_index()
+        self._dirty = True
+        self._log_operation("supersede", new)
+        return True
+
+    def expire(self, now: Optional[datetime] = None) -> List[str]:
+        """Mark active memories whose ttl_days elapsed as stale (never by default)."""
+        current = now or datetime.now().astimezone()
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=timezone.utc)
+        stale: List[str] = []
+        for mem in self.list():
+            if mem.status != "active" or not mem.ttl_days or mem.ttl_days <= 0:
+                continue
+            reference = mem.last_verified_at or mem.updated_at or mem.created_at
+            try:
+                dt = datetime.fromisoformat(str(reference))
+            except Exception:
+                continue
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            if (current - dt).total_seconds() / 86400.0 > mem.ttl_days:
+                mem.status = "stale"
+                mem.updated_at = _now()
+                self._write_topic(mem)
+                self._log_operation("expire", mem)
+                stale.append(mem.id)
+        if stale:
+            self._rebuild_index()
+            self._dirty = True
+        return stale
+
     def delete(self, mem_id: str) -> bool:
         """Soft delete: mark as deleted without removing the file."""
         mem = self.get(mem_id)
@@ -290,6 +347,20 @@ class MemoryStore:
             "created": mem.created_at,
             "updated": mem.updated_at,
         }
+        if mem.valid_from:
+            fm["valid_from"] = mem.valid_from
+        if mem.valid_to:
+            fm["valid_to"] = mem.valid_to
+        if mem.supersedes:
+            fm["supersedes"] = mem.supersedes
+        if mem.superseded_by:
+            fm["superseded_by"] = mem.superseded_by
+        if mem.confidence:
+            fm["confidence"] = mem.confidence
+        if mem.last_verified_at:
+            fm["last_verified_at"] = mem.last_verified_at
+        if mem.ttl_days:
+            fm["ttl_days"] = mem.ttl_days
         if mem.refined_by:
             fm["refined_by"] = mem.refined_by
         if mem.evidence:
@@ -353,6 +424,13 @@ class MemoryStore:
                 refined_by=fm.get("refined_by", []),
                 evidence=fm.get("evidence", []),
                 compressed_from=fm.get("compressed_from", []),
+                valid_from=fm.get("valid_from", ""),
+                valid_to=fm.get("valid_to", ""),
+                supersedes=fm.get("supersedes", ""),
+                superseded_by=fm.get("superseded_by", ""),
+                confidence=float(fm.get("confidence", 0.0) or 0.0),
+                last_verified_at=fm.get("last_verified_at", ""),
+                ttl_days=int(fm.get("ttl_days", 0) or 0),
                 trigger=fm.get("trigger", ""),
                 input_count=fm.get("input_count", 0),
                 llm_calls=fm.get("llm_calls", 0),

@@ -103,6 +103,18 @@ LLM 配置走 `SISYPHUS_LLM_API_KEY` / `SISYPHUS_LLM_BASE_URL` / `SISYPHUS_LLM_M
 - **多池适配**: `~/.omo/{personal,projects,knowledge,shared}/`（`unified.py`，与主记忆库分离）。
 - **Session 日志**: `~/.omo/sessions/{date}.md` — 已完成的 user+assistant 轮次（插件自动归档，`.archive-state.json` 按消息 id 幂等去重），用 `search_sessions` 或 `python3 -m sisyphus.memory.session_log search <query>` 检索。
 
+## 生命周期 / 回滚（schema v2）
+
+```bash
+python3 -m sisyphus.memory.lifecycle snapshot --label before-change   # 快照到 ~/.omo/snapshots/<ts>
+python3 -m sisyphus.memory.lifecycle list
+python3 -m sisyphus.memory.lifecycle restore ~/.omo/snapshots/<ts>   # 恢复前会自动存 pre-restore 快照
+python3 -m sisyphus.memory.lifecycle expire                          # 把 ttl_days 过期的记忆标 stale
+```
+
+记忆支持 `supersedes`/`superseded_by`/`valid_from`/`valid_to`/`confidence`/`last_verified_at`/`ttl_days`；
+被 `supersede` 或 `stale` 的记忆保留文件但不再参与检索。
+
 ## 测试
 
 477 测试全通过（`cd sisyphus && python3 -m pytest -q`）。模块覆盖：
