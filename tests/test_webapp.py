@@ -89,6 +89,11 @@ def test_webapp_promote_candidate(tmp_path):
         assert result["ok"] and result["status"] == "promoted"
         memories = _get(port, "/api/memories?q=" + urllib.parse.quote("候选记忆"))["memories"]
         assert any(m["title"] == "候选记忆" for m in memories)
+        cands = _get(port, "/api/candidates")["candidates"]
+        assert cands[0]["memory_id"] == result["memory_id"]
+        undo = _post(port, "/api/candidates/cand_1/undo")
+        assert undo["ok"] and undo["status"] == "pending"
+        assert undo["removed_memory"] == result["memory_id"]
     finally:
         server.shutdown(); server.server_close()
 

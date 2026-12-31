@@ -149,3 +149,25 @@ def test_turn_key_and_incremental_processed_keys(tmp_path):
     assert key != turn_key(dict(TURN, user="另一个问题"))
     out = propose_candidates([TURN], _fake_chat, directory=tmp_path / "c", model="test", turn_keys=[key])
     assert out["processed_keys"] == [key]
+
+
+def test_undo_promotion_restores_old_memory(tmp_path):
+    from sisyphus.memory.candidates import supersede_with_candidate, save_candidates, undo_candidate
+    store = MemoryStore(base_path=tmp_path / "memory")
+    old = store.create(title="Electron 固定 43.0.0", type="lesson",
+                       content="Electron 必须固定 43.0.0，43.9.2 过不了 node-addon-require-builtin 指纹检查",
+                       tags=["electron"])
+    cand = {
+        "id": "cand_u1", "type": "lesson", "title": "Electron 固定 42.x",
+        "content": "Electron 必须固定 42.x，43 系列过不了 node-addon-require-builtin 指纹检查",
+        "tags": ["electron"], "evidence": [{"session_id": "s1", "quote": "q"}],
+        "confidence": 0.8, "status": "conflict", "reason": f"overlaps:{old.id}",
+        "extractor": "llm:test", "created_at": "", "updated_at": "",
+    }
+    save_candidates([cand], tmp_path / "candidates")
+    promoted = supersede_with_candidate("cand_u1", store, directory=tmp_path / "candidates")
+    assert promoted["ok"] and store.get(old.id).status == "superseded"
+    undo = undo_candidate("cand_u1", store, directory=tmp_path / "candidates")
+    assert undo["ok"] and undo["status"] == "conflict"
+    assert store.get(promoted["memory_id"]).deleted is True
+    assert store.get(old.id).status == "active"

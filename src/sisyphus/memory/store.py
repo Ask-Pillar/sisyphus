@@ -249,6 +249,21 @@ class MemoryStore:
         self._log_operation("supersede", new)
         return True
 
+    def restore_superseded(self, mem_id: str) -> bool:
+        """Undo a supersede: mark the memory active again (used when a promotion is undone)."""
+        mem = self.get(mem_id)
+        if mem is None or mem.status != "superseded":
+            return False
+        mem.status = "active"
+        mem.superseded_by = ""
+        mem.valid_to = ""
+        mem.updated_at = _now()
+        self._write_topic(mem)
+        self._rebuild_index()
+        self._dirty = True
+        self._log_operation("restore", mem)
+        return True
+
     def expire(self, now: Optional[datetime] = None) -> List[str]:
         """Mark active memories whose ttl_days elapsed as stale (never by default)."""
         current = now or datetime.now().astimezone()

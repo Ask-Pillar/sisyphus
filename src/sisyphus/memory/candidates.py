@@ -309,6 +309,7 @@ def promote_pending(memory_store: MemoryStore, *, directory: Optional[Path] = No
         if existing is not None:
             cand["status"] = "merged"
             cand["reason"] = f"already-exists:{existing.id}"
+            cand["memory_id"] = existing.id
             cand["updated_at"] = datetime.now().astimezone().isoformat()
             merged += 1
             continue
@@ -323,13 +324,14 @@ def promote_pending(memory_store: MemoryStore, *, directory: Optional[Path] = No
             continue
         evidence = [f"{e.get('session_id', '')}|{e.get('quote', '')}" for e in cand.get("evidence", [])]
         session_id = (cand.get("evidence") or [{}])[0].get("session_id", "")
-        memory_store.create_if_new(
+        memory = memory_store.create_if_new(
             title=cand["title"], type=cand["type"], content=cand["content"],
             tags=cand.get("tags", []) + ["auto"], importance=6,
             source=cand.get("extractor", "auto_extracted"), session_id=session_id,
             evidence=evidence,
         )
         cand["status"] = "promoted"
+        cand["memory_id"] = memory.id
         cand["updated_at"] = datetime.now().astimezone().isoformat()
         promoted += 1
     save_candidates(candidates, directory)
@@ -347,6 +349,7 @@ def promote_candidate(candidate_id: str, memory_store: MemoryStore, *, directory
         if existing is not None:
             cand["status"] = "merged"
             cand["reason"] = f"already-exists:{existing.id}"
+            cand["memory_id"] = existing.id
             cand["updated_at"] = datetime.now().astimezone().isoformat()
             save_candidates(candidates, directory)
             return {"ok": True, "status": "merged", "memory_id": existing.id}
@@ -362,6 +365,7 @@ def promote_candidate(candidate_id: str, memory_store: MemoryStore, *, directory
             source=cand.get("extractor", "auto_extracted"), session_id=session_id, evidence=evidence,
         )
         cand["status"] = "promoted"
+        cand["memory_id"] = memory.id
         cand["updated_at"] = datetime.now().astimezone().isoformat()
         save_candidates(candidates, directory)
         return {"ok": True, "status": "promoted", "memory_id": memory.id}
@@ -391,10 +395,43 @@ def supersede_with_candidate(candidate_id: str, memory_store: MemoryStore, *, di
         )
         memory_store.supersede(old.id, memory.id)
         cand["status"] = "promoted"
+        cand["memory_id"] = memory.id
         cand["reason"] = f"supersedes:{old.id}"
         cand["updated_at"] = datetime.now().astimezone().isoformat()
         save_candidates(candidates, directory)
         return {"ok": True, "status": "promoted", "memory_id": memory.id, "superseded": old.id}
+    return {"ok": False, "error": "candidate not found"}
+
+
+def undo_candidate(candidate_id: str, memory_store: MemoryStore, *, directory: Optional[Path] = None) -> Dict[str, Any]:
+    """Undo a human promotion: soft-delete the written memory and restore the old one if superseded."""
+    candidates = load_candidates(directory)
+    for cand in candidates:
+        if cand.get("id") != candidate_id:
+            continue
+        if cand.get("status") != "promoted":
+            return {"ok": False, "error": "candidate is not promoted"}
+        memory_id = cand.get("memory_id", "")
+        reason = str(cand.get("reason", ""))
+        old_id = ""
+        if reason.startswith("overlaps:"):
+            old_id = reason[len("overlaps:"):]
+        elif reason.startswith("supersedes:"):
+            old_id = reason[len("supersedes:"):]
+        removed = memory_store.delete(memory_id) if memory_id else False
+        restored = False
+        if old_id and reason.startswith("supersedes:"):
+            restored = memory_store.restore_superseded(old_id)
+        cand["status"] = "conflict" if old_id else "pending"
+        cand["reason"] = f"overlaps:{old_id}" if old_id else ""
+        cand.pop("memory_id", None)
+        cand["updated_at"] = datetime.now().astimezone().isoformat()
+        save_candidates(candidates, directory)
+        return {
+            "ok": True, "status": cand["status"],
+            "removed_memory": memory_id if removed else "",
+            "restored_old": old_id if restored else "",
+        }
     return {"ok": False, "error": "candidate not found"}
 
 

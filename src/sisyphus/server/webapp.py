@@ -31,6 +31,7 @@ from sisyphus.memory.candidates import (
     promote_candidate,
     save_candidates,
     supersede_with_candidate,
+    undo_candidate,
 )
 from sisyphus.memory.tokenize import keywords
 
@@ -447,9 +448,12 @@ def make_handler(state: State):
                 return self._json({"error": "body too large"}, 413)
             if length:
                 self.rfile.read(length)
-            m = re.match(r"^/api/candidates/([^/]+)/(promote|reject|supersede)$", path)
+            m = re.match(r"^/api/candidates/([^/]+)/(promote|reject|supersede|undo)$", path)
             if m:
                 candidate_id, action = m.group(1), m.group(2)
+                if action == "undo":
+                    result = undo_candidate(candidate_id, state.store, directory=state.candidates_dir)
+                    return self._json(result, 200 if result.get("ok") else 409)
                 if action == "supersede":
                     result = supersede_with_candidate(candidate_id, state.store, directory=state.candidates_dir)
                     return self._json(result, 200 if result.get("ok") else 409)
@@ -627,6 +631,7 @@ input{flex:1;min-width:200px}
 .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
 .drawer-body{padding:14px 16px;overflow:auto}
 .hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2430;border:1px solid var(--border);color:var(--fg);padding:10px 16px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:12.5px;z-index:60;max-width:80vw}
 .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:12px;margin:10px 0}
 .kv .k{color:var(--muted)} .kv .v{word-break:break-word}
 .pre{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:45vh;overflow:auto}
@@ -692,6 +697,7 @@ mark{background:rgba(210,153,34,.35);color:var(--fg);border-radius:2px;padding:0
   <div class="drawer-head"><div><div style="font-weight:650;font-size:14px" id="drawer-title"></div><div class="muted" style="font-size:11px;margin-top:2px" id="drawer-sub"></div></div><button class="btn" id="drawer-close">关闭</button></div>
   <div class="drawer-body" id="drawer-body"></div>
 </aside>
+<div id="toast" class="toast hidden"></div>
 <script>
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -981,6 +987,14 @@ function statusBadge(s) {
   const cls = {promoted: "green", rejected: "red", conflict: "amber", pending: "purple", merged: "green"}[s] || "";
   return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
 }
+function toast(msg) {
+  const t = $("#toast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(window._toast);
+  window._toast = setTimeout(() => t.classList.add("hidden"), 6000);
+}
 function renderCandidateCard(c) {
   const st = c.status || "pending";
   const evidence = (c.evidence || []).map(e => '<blockquote>' + esc(e.quote) + '<div style="font-size:10.5px;margin-top:2px">session ' + esc(e.session_id) + '</div></blockquote>').join("");
@@ -1014,6 +1028,20 @@ function renderCandidateCard(c) {
       '<div class="decide-row"><button class="btn bad" data-act="reject" data-id="' + esc(c.id) + '">拒绝</button>' +
       '<span class="decide-hint">不写入，只保留在候选记录里。</span></div></div></div>';
   }
+  if (st === "promoted" || st === "merged") {
+    const mid = c.memory_id || "";
+    let extra = "";
+    if (st === "merged") extra = "已合并到现有记忆" + (mid ? " " + mid : "") + "（未新增重复记忆）";
+    else if (c.reason && c.reason.startsWith("supersedes:")) extra = "旧记忆 " + esc(c.reason.slice(11)) + " 已标 superseded（保留历史，不再参与检索）";
+    else if (cm) extra = "旧记忆 " + esc(cm.id) + " 仍保持 active（两条并存）";
+    else extra = "新记忆已写入精选库，可被检索";
+    return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
+      (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">记录：' + esc(c.reason) + '</div>' : "") +
+      '<div class="decide"><div class="decide-row">' +
+      (mid ? '<button class="btn" data-view="' + esc(mid) + '">查看记忆 ' + esc(mid) + '</button>' : "") +
+      (st === "promoted" ? '<button class="btn bad" data-act="undo" data-id="' + esc(c.id) + '">撤销写入</button>' : "") +
+      '<span class="decide-hint">' + extra + '</span></div></div></div>';
+  }
   if (st === "rejected") {
     return '<div class="cand-card">' + head + '<div class="cand-content">' + esc(c.content) + '</div>' +
       (c.reason ? '<div class="muted" style="font-size:11px;margin-bottom:6px">拒绝原因：' + esc(c.reason) + '</div>' : "") + evidence +
@@ -1029,9 +1057,15 @@ function renderCandidateList(cands) {
   const shown = cands.filter(c => candFilter === "all" || (c.status || "pending") === candFilter);
   $("#cand-list").innerHTML = shown.length ? shown.map(renderCandidateCard).join("") : '<div class="empty">当前没有候选记忆</div>';
   $$("#cand-list button[data-act]").forEach(b => b.addEventListener("click", async () => {
+    const act = b.dataset.act;
+    if (act === "undo" && !confirm("撤销这次写入？新记忆会被软删除，旧记忆状态会恢复。")) return;
     try {
-      await api("/api/candidates/" + encodeURIComponent(b.dataset.id) + "/" + b.dataset.act, {method: "POST"});
-      overviewData = null; loadCandidatesPage();
+      const res = await api("/api/candidates/" + encodeURIComponent(b.dataset.id) + "/" + act, {method: "POST"});
+      if (act === "undo") toast("已撤销写入" + (res.removed_memory ? "（已删除 " + res.removed_memory + "）" : "") + (res.restored_old ? "，旧记忆 " + res.restored_old + " 已恢复 active" : ""));
+      else if (act === "supersede") toast("已写入新记忆 " + res.memory_id + "，并替换旧记忆 " + res.superseded + "（旧记忆不再参与检索）");
+      else if (act === "promote") toast(res.status === "merged" ? ("已合并到现有记忆 " + res.memory_id) : ("已写入新记忆 " + res.memory_id + "（旧记忆未被替换）"));
+      else toast("已拒绝候选，未写入记忆");
+      candFilter = "all"; overviewData = null; loadCandidatesPage();
     } catch (e) { alert(e.message); }
   }));
   $$("#cand-list button[data-view]").forEach(b => b.addEventListener("click", () => openMemory(b.dataset.view)));
