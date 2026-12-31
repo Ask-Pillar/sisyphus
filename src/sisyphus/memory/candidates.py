@@ -439,7 +439,21 @@ def undo_candidate(candidate_id: str, memory_store: MemoryStore, *, directory: O
 
 def _make_llm_client():
     from sisyphus.memory.llm import LLMClient
+
     key = os.environ.get("SISYPHUS_LLM_API_KEY")
+    base_url = os.environ.get("SISYPHUS_LLM_BASE_URL")
+    model = os.environ.get("SISYPHUS_LLM_MODEL")
+    if not key:
+        # Local config for scheduled runs: ~/.omo/llm.json {api_key, base_url, model}
+        config_path = Path.home() / ".omo" / "llm.json"
+        if config_path.exists():
+            try:
+                data = json.loads(config_path.read_text(encoding="utf-8"))
+                key = data.get("api_key") or ""
+                base_url = base_url or data.get("base_url")
+                model = model or data.get("model")
+            except Exception:
+                key = ""
     if not key:
         # Fall back to the key OpenCode already stores for the deepseek provider.
         auth = Path.home() / ".local/share/opencode/auth.json"
@@ -448,10 +462,8 @@ def _make_llm_client():
         except Exception:
             key = ""
     if not key:
-        raise SystemExit("No LLM API key: set SISYPHUS_LLM_API_KEY")
-    client = LLMClient(api_key=key,
-                       base_url=os.environ.get("SISYPHUS_LLM_BASE_URL"),
-                       model=os.environ.get("SISYPHUS_LLM_MODEL"))
+        raise SystemExit("No LLM API key: set SISYPHUS_LLM_API_KEY or create ~/.omo/llm.json")
+    client = LLMClient(api_key=key, base_url=base_url, model=model)
     return client
 
 

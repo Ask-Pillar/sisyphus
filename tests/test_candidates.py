@@ -171,3 +171,19 @@ def test_undo_promotion_restores_old_memory(tmp_path):
     assert undo["ok"] and undo["status"] == "conflict"
     assert store.get(promoted["memory_id"]).deleted is True
     assert store.get(old.id).status == "active"
+
+
+def test_make_llm_client_reads_local_llm_json(tmp_path, monkeypatch):
+    from sisyphus.memory.candidates import _make_llm_client
+    for var in ("SISYPHUS_LLM_API_KEY", "SISYPHUS_LLM_BASE_URL", "SISYPHUS_LLM_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / ".omo").mkdir()
+    (tmp_path / ".omo" / "llm.json").write_text(
+        json.dumps({"api_key": "k-test", "base_url": "https://example.test/v1", "model": "m-test"}),
+        encoding="utf-8",
+    )
+    client = _make_llm_client()
+    assert client.api_key == "k-test"
+    assert client.base_url == "https://example.test/v1"
+    assert client.model == "m-test"

@@ -74,7 +74,7 @@ python3 -m sisyphus.memory.candidates set-status <id> rejected
 python3 -m sisyphus.memory.candidates extract --limit 20 --apply
 ```
 
-LLM 配置走 `SISYPHUS_LLM_API_KEY` / `SISYPHUS_LLM_BASE_URL` / `SISYPHUS_LLM_MODEL`；
+LLM 配置优先级：环境变量 `SISYPHUS_LLM_API_KEY` / `SISYPHUS_LLM_BASE_URL` / `SISYPHUS_LLM_MODEL` → `~/.omo/llm.json`（`{api_key, base_url, model}`，定时任务用）→ OpenCode deepseek auth；
 验证门要求逐字引文出现在原轮次中、拒绝 PID/进度等易变状态和不确定措辞、
 与已有记忆高度重叠的候选标为 `conflict` 不自动写入。
 
