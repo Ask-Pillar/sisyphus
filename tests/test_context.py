@@ -178,3 +178,37 @@ class TestAgentMemory:
         agent.before_turn("q")
         agent.before_turn("q")
         assert agent._turn == 2
+
+
+class TestPassageSelection:
+    def test_select_passage_prefers_query_relevant_segment(self):
+        from sisyphus.memory.context import _select_passage
+        content = "\n".join([f"filler line {i} about weather and food" for i in range(40)] + [
+            "The user went to Hawaii on a week-long trip with family.",
+            "more filler after",
+        ])
+        out = _select_passage(content, "Where did I go on a week-long trip with my family?", 400)
+        assert "Hawaii" in out
+        assert len(out) <= 400
+        assert "filler line 0" not in out
+
+    def test_select_passage_no_query_keeps_head_tail(self):
+        from sisyphus.memory.context import _select_passage
+        out = _select_passage("A" * 2000, "", 500)
+        assert len(out) <= 500 and "省略" in out
+
+    def test_format_entry_uses_query_passage(self):
+        from sisyphus.memory.context import _format_entry
+        from sisyphus.memory.store import Memory
+        content = "\n".join([f"filler line {i} about weather" for i in range(40)] + ["Hawaii trip answer here."])
+        m = Memory(id="m1", types=["note"], title="Session", content=content, importance=5)
+        out = _format_entry(m, 1.0, query="Hawaii trip")
+        assert "Hawaii" in out
+
+    def test_format_context_passes_query(self):
+        from sisyphus.memory.context import _format_context
+        from sisyphus.memory.store import Memory
+        content = "\n".join([f"filler line {i} about weather" for i in range(40)] + ["Hawaii trip answer here."])
+        m = Memory(id="m1", types=["note"], title="Session", content=content, importance=5)
+        out = _format_context([(m, 1.0)], max_chars=4000, query="Hawaii trip")
+        assert "Hawaii" in out

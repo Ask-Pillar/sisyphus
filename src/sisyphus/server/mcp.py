@@ -112,7 +112,7 @@ def _handle_search(args: Dict[str, Any]) -> Dict[str, Any]:
     except TypeError:
         results = _retriever.retrieve(query, top_k=top_k)
     items = [_memory_item(m, s) for m, s in results]
-    return {"results": items, "count": len(items), "context": _format_context(results, max_chars)}
+    return {"results": items, "count": len(items), "context": _format_context(results, max_chars, query=query)}
 
 
 def _handle_context(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -126,7 +126,7 @@ def _handle_context(args: Dict[str, Any]) -> Dict[str, Any]:
     except TypeError:
         results = _retriever.retrieve(query, top_k=top_k)
     items = [_memory_item(m, s, max_chars=1000) for m, s in results]
-    return {"context": _format_context(results, max_chars), "results": items, "count": len(items)}
+    return {"context": _format_context(results, max_chars, query=query), "results": items, "count": len(items)}
 
 
 def _handle_search_sessions(args: Dict[str, Any]) -> Dict[str, Any]:

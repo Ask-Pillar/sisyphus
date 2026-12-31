@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "evals"))
 from sisyphus.memory.store import MemoryStore  # noqa: E402
 from sisyphus.memory.refined import RefinedStore  # noqa: E402
 from sisyphus.memory.retrieval import ContextRetriever  # noqa: E402
+from sisyphus.memory.context import _select_passage  # noqa: E402
 from public_eval import PUBLIC  # noqa: E402
 
 
@@ -262,7 +263,7 @@ def _build_store(tmp: Path, inst: Dict[str, Any]):
     return store
 
 
-def retrieve_context(inst: Dict[str, Any], top_k: int, max_chars: int = 6000):
+def retrieve_context(inst: Dict[str, Any], top_k: int, max_chars: int = 6000, context_mode: str = "passage"):
     with tempfile.TemporaryDirectory(prefix="sisyphus-e2e-") as td:
         tmp = Path(td)
         store = _build_store(tmp, inst)
@@ -273,16 +274,25 @@ def retrieve_context(inst: Dict[str, Any], top_k: int, max_chars: int = 6000):
         found_ids = [m.tags[0] for m, _ in results]
         hit = any(t in answer_sid for t in found_ids)
         blocks = []
-        used = 0
-        for m, _ in results:
-            block = f"[{m.tags[0]}] {m.content}"
-            if used + len(block) > max_chars:
-                block = block[: max(0, max_chars - used)]
-            if block.strip():
-                blocks.append(block)
-                used += len(block)
-            if used >= max_chars:
-                break
+        if context_mode == "head":
+            used = 0
+            for m, _ in results:
+                block = f"[{m.tags[0]}] {m.content}"
+                if used + len(block) > max_chars:
+                    block = block[: max(0, max_chars - used)]
+                if block.strip():
+                    blocks.append(block)
+                    used += len(block)
+                if used >= max_chars:
+                    break
+        else:
+            per_block = max(600, max_chars // max(1, len(results)))
+            for m, _ in results:
+                # Query-relevant window instead of head-truncating long sessions.
+                passage = _select_passage(m.content, inst["question"], per_block)
+                block = f"[{m.tags[0]}] {passage}"
+                if block.strip():
+                    blocks.append(block)
         return "\n\n".join(blocks), hit, found_ids
 
 
@@ -302,7 +312,8 @@ def select_cases(data: List[Dict[str, Any]], limit: int, seed: int = 42, max_abs
 
 
 def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
-        out_path: Path, seed: int, resume: bool, max_abs: int = 30, only_abs: bool = False) -> Dict[str, Any]:
+        out_path: Path, seed: int, resume: bool, max_abs: int = 30, only_abs: bool = False,
+        context_mode: str = "passage") -> Dict[str, Any]:
     path = PUBLIC / ("longmemeval_s.json" if dataset == "longmemeval_s" else "longmemeval_oracle.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     cases = select_cases(data, limit, seed, max_abs)
@@ -327,7 +338,7 @@ def run(dataset: str, limit: int, top_k: int, no_retrieval: bool, llm: LLM,
         if no_retrieval:
             context, hit, found_ids = "", False, []
         else:
-            context, hit, found_ids = retrieve_context(inst, top_k)
+            context, hit, found_ids = retrieve_context(inst, top_k, context_mode=context_mode)
         ans = llm.chat(build_answer_messages(inst["question"], context, inst.get("question_date", "")))
         jp = judge_prompt(inst.get("question_type", ""), inst["question"], str(inst.get("answer", "")),
                           ans["content"], abstention=abstention)
@@ -403,6 +414,7 @@ def main():
     ap.add_argument("--backend", choices=["curl", "opencode"], default="curl")
     ap.add_argument("--opencode-model", default="opencode/deepseek-v4.1-flash-free")
     ap.add_argument("--opencode-home", default="/tmp/sisyphus-e2e-opencode-home")
+    ap.add_argument("--context-mode", choices=["passage", "head"], default="passage")
     args = ap.parse_args()
 
     if args.backend == "opencode":
@@ -419,7 +431,7 @@ def main():
 
     out = Path(args.out) if args.out else ROOT / "evals" / f"e2e_{args.dataset}_{args.limit}.json"
     result = run(args.dataset, args.limit, args.top_k, args.no_retrieval, llm, out, args.seed, args.resume,
-                 args.max_abs, args.only_abs)
+                 args.max_abs, args.only_abs, args.context_mode)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
 
 

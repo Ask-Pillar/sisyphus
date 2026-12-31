@@ -10,6 +10,7 @@ Layers:
 """
 
 import logging
+import re
 import subprocess
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -22,6 +23,89 @@ logger = logging.getLogger(__name__)
 CONTEXT_HEADER = "<sisyphus_context>\n"
 CONTEXT_FOOTER = "</sisyphus_context>"
 ENTRY_TEMPLATE = "- [{type}] {title} ({memory_id}) | importance={importance}\n  {content}\n"
+
+
+def _split_segments(content: str, max_segment: int = 400) -> List[str]:
+    """Split memory content into line/sentence segments for passage selection."""
+    segments: List[str] = []
+    for line in content.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if len(line) <= max_segment:
+            segments.append(line)
+            continue
+        parts = re.split(r"(?<=[.!?。！？])\s*", line)
+        buf = ""
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            if buf and len(buf) + len(part) + 1 > max_segment:
+                segments.append(buf)
+                buf = part
+            else:
+                buf = (buf + " " + part).strip() if buf else part
+        if buf:
+            segments.append(buf)
+    return segments
+
+
+def _select_passage(content: str, query: str, limit: int, max_segment: int = 400) -> str:
+    """Return the query-relevant window of a long memory.
+
+    Long session-like memories may hold the answer far past the head; truncating
+    from the start drops it (LongMemEval e2e: 34/41 wrong answers were "not
+    mentioned" because of this). Pick segments with the best keyword overlap and
+    expand to neighbours within the character budget. Falls back to
+    _elide_middle when there is no overlap or no query.
+    """
+    if not content:
+        return ""
+    if len(content) <= limit:
+        return content
+    if not query or not query.strip():
+        return _elide_middle(content, limit)
+    from sisyphus.memory.tokenize import keywords
+
+    q_tokens = keywords(query)
+    if not q_tokens:
+        return _elide_middle(content, limit)
+    segments = _split_segments(content, max_segment)
+    if not segments:
+        return _elide_middle(content, limit)
+    scores = [len(q_tokens & keywords(seg)) for seg in segments]
+    if max(scores) <= 0:
+        return _elide_middle(content, limit)
+    best = max(range(len(scores)), key=lambda index: (scores[index], -index))
+    selected = segments[best]
+    if len(selected) > limit:
+        return selected[:limit]
+    left = best - 1
+    right = best + 1
+    while True:
+        expanded = False
+        if left >= 0:
+            candidate = segments[left] + "\n" + selected
+            if len(candidate) <= limit:
+                selected = candidate
+                left -= 1
+                expanded = True
+        if right < len(segments):
+            candidate = selected + "\n" + segments[right]
+            if len(candidate) <= limit:
+                selected = candidate
+                right += 1
+                expanded = True
+        if not expanded:
+            break
+    omitted_before = left >= 0
+    omitted_after = right < len(segments)
+    if omitted_before and len(selected) + 8 <= limit:
+        selected = "…[前略]…\n" + selected
+    if omitted_after and len(selected) + 8 <= limit:
+        selected = selected + "\n…[后略]…"
+    return selected
 
 
 def _elide_middle(text: str, limit: int) -> str:
@@ -37,10 +121,10 @@ def _elide_middle(text: str, limit: int) -> str:
     )
 
 
-def _format_entry(memory: Memory, score: float) -> str:
+def _format_entry(memory: Memory, score: float, query: str = "") -> str:
     title = (memory.title or "")[:120]
     raw_content = (memory.content or "").strip()
-    content = _elide_middle(raw_content, 1200)
+    content = _select_passage(raw_content, query, 1200)
     return ENTRY_TEMPLATE.format(
         type=memory.types[0] if memory.types else "",
         title=title,
@@ -50,11 +134,11 @@ def _format_entry(memory: Memory, score: float) -> str:
     )
 
 
-def _format_entries(memories: List[Tuple[Memory, float]], max_chars: int) -> str:
+def _format_entries(memories: List[Tuple[Memory, float]], max_chars: int, query: str = "") -> str:
     lines: List[str] = []
     char_count = 0
     for mem, score in memories:
-        entry = _format_entry(mem, score)
+        entry = _format_entry(mem, score, query=query)
         if char_count + len(entry) > max_chars:
             break
         lines.append(entry)
@@ -62,9 +146,9 @@ def _format_entries(memories: List[Tuple[Memory, float]], max_chars: int) -> str
     return "".join(lines)
 
 
-def _format_context(memories: List[Tuple[Memory, float]], max_chars: int) -> str:
+def _format_context(memories: List[Tuple[Memory, float]], max_chars: int, query: str = "") -> str:
     budget = max(0, max_chars - len(CONTEXT_HEADER) - len(CONTEXT_FOOTER))
-    return CONTEXT_HEADER + _format_entries(memories, budget) + CONTEXT_FOOTER
+    return CONTEXT_HEADER + _format_entries(memories, budget, query=query) + CONTEXT_FOOTER
 
 
 class MemoryContext:
@@ -119,7 +203,7 @@ class MemoryContext:
             if not memories:
                 memories = self._full_retrieve(query, 10)
 
-        self._cached = _format_context(memories, max_chars)
+        self._cached = _format_context(memories, max_chars, query=query)
         return self._cached
 
 
@@ -261,7 +345,7 @@ class AgentMemory:
 
         fixed_len = sum(len(p) for p in parts)
         memories = self._full_retrieve_for_turn(query)
-        entries = _format_entries(memories, max(0, inner_budget - fixed_len - 500))
+        entries = _format_entries(memories, max(0, inner_budget - fixed_len - 500), query=query)
         if entries:
             parts.append(entries)
 
