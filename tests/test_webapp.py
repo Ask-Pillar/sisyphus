@@ -112,3 +112,7 @@ def test_effect_score_computation(tmp_path):
     assert len(effect["dimensions"]) == 4
     assert effect["score"] == 73.5
     assert effect["grade"] == "中上"
+    assert len(effect["radar"]["axes"]) == 6
+    assert effect["gap_to_80"]["missing"] == 6.5
+    assert effect["gap_to_80"]["options"]
+    assert isinstance(effect["score_history"], list)

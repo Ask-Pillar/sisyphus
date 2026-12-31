@@ -84,6 +84,43 @@ def _daily_memories(memories: List[Any], days: int = 14) -> List[Dict[str, Any]]
         out.append({"date": day.strftime("%m-%d"), "count": counts.get(day.strftime("%Y-%m-%d"), 0)})
     return out
 
+RADAR_AXES = [
+    ("multi-session", "多会话"),
+    ("temporal-reasoning", "时间推理"),
+    ("knowledge-update", "知识更新"),
+    ("single-session-user", "单会话·用户"),
+    ("single-session-assistant", "单会话·助手"),
+    ("single-session-preference", "偏好"),
+]
+
+
+def _eval_rows(repo_root: Path, filename: str) -> List[Dict[str, Any]]:
+    path = repo_root / "evals" / filename
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    rows = data.get("rows") if isinstance(data, dict) else None
+    return rows if isinstance(rows, list) else []
+
+
+def _eval_by_type(rows: List[Dict[str, Any]], value_key: str) -> Dict[str, float]:
+    valid = {key for key, _ in RADAR_AXES}
+    agg: Dict[str, List[int]] = {}
+    for row in rows:
+        if row.get("abstention"):
+            continue
+        category = row.get("category")
+        if category not in valid:
+            continue
+        value = row.get(value_key)
+        if value is None:
+            continue
+        agg.setdefault(category, []).append(1 if value else 0)
+    return {key: round(sum(values) / len(values) * 100, 1) for key, values in agg.items() if values}
+
 
 def _load_evals(repo_root: Path) -> List[Dict[str, Any]]:
     evals_dir = repo_root / "evals"
@@ -197,10 +234,48 @@ class State:
             grade = "中等"
         else:
             grade = "起步"
+        lme_rows = _eval_rows(self.repo_root, "public_results_longmemeval_s_500.json")
+        e2e_rows = _eval_rows(self.repo_root, "e2e_lme_s_fact60_passage_mw_nv.json")
+        retrieval_by_type = _eval_by_type(lme_rows, "hit")
+        e2e_by_type = _eval_by_type(e2e_rows, "judge_label")
+        radar = {
+            "axes": [{"key": key, "label": label} for key, label in RADAR_AXES],
+            "retrieval": [retrieval_by_type.get(key, 0) for key, _ in RADAR_AXES],
+            "e2e": [e2e_by_type.get(key, 0) for key, _ in RADAR_AXES],
+        }
+        dim_values = {d["key"]: d["value"] for d in dims}
+        base = 0.0
+        for key, weight in (("retrieval", 0.25), ("abstain", 0.20), ("paraphrase", 0.20)):
+            if key in dim_values:
+                base += dim_values[key] * weight
+        history = []
+        for item in _load_evals(self.repo_root):
+            fa = (item.get("summary") or {}).get("fact_accuracy")
+            if isinstance(fa, (int, float)):
+                history.append({
+                    "file": item["file"], "mtime": item.get("mtime", ""),
+                    "e2e": round(fa * 100, 1), "score": round(base + 0.35 * fa * 100, 1),
+                })
+        history.sort(key=lambda h: str(h.get("mtime", "")))
+        gap = None
+        if score is not None and score < 80:
+            missing = round(80 - score, 1)
+            options = []
+            for d in dims:
+                if d["value"] >= 100:
+                    continue
+                need = round(d["value"] + missing / d["weight"], 1) if d["weight"] else None
+                if need is not None and need <= 100:
+                    options.append({"label": d["label"], "current": d["value"], "needed": need, "target": d["target"]})
+            options.sort(key=lambda o: o["needed"])
+            gap = {"target": 80, "missing": missing, "options": options[:3]}
         return {
             "score": score,
             "grade": grade,
             "dimensions": dims,
+            "radar": radar,
+            "score_history": history,
+            "gap_to_80": gap,
             "untested": [
                 {"label": "自动学习", "hint": "候选层 + 验证门已实现；真实会话上尚未产出经过验证的候选"},
                 {"label": "自我纠错", "hint": "supersede / TTL / 快照已实现；尚未在真实冲突上自动演练"},
@@ -929,6 +1004,51 @@ function renderEvalPanels(evals) {
 }
 
 
+
+function radarChart(radar) {
+  if (!radar || !radar.axes || !radar.axes.length) return "";
+  const axes = radar.axes, N = axes.length, W = 320, H = 280, cx = W / 2, cy = H / 2 + 6, R = 92;
+  const pt = (i, v) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / N;
+    const r = R * Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '">';
+  [25, 50, 75, 100].forEach(g => {
+    const pts = axes.map((_, i) => pt(i, g).map(x => x.toFixed(1)).join(",")).join(" ");
+    svg += '<polygon points="' + pts + '" fill="none" stroke="#222a38" stroke-width="1"></polygon>';
+  });
+  axes.forEach((a, i) => {
+    const p = pt(i, 100);
+    svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="#222a38"></line>';
+    const lx = cx + (p[0] - cx) * 1.15, ly = cy + (p[1] - cy) * 1.15;
+    svg += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 3).toFixed(1) + '" font-size="9.5" fill="#8b93a5" text-anchor="middle">' + esc(a.label) + '</text>';
+  });
+  const poly = (vals, color) => vals ? '<polygon points="' + axes.map((_, i) => pt(i, vals[i] || 0).map(x => x.toFixed(1)).join(",")).join(" ") + '" fill="' + color + '22" stroke="' + color + '" stroke-width="1.6"></polygon>' : "";
+  svg += poly(radar.retrieval, "#6ea8fe") + poly(radar.e2e, "#d29922") + "</svg>";
+  return '<div class="panel" style="margin-bottom:0"><div class="panel-head"><h3>按题型对比</h3><span class="muted" style="font-size:11px">蓝=检索命中 · 橙=端到端答对</span></div>' + svg + '</div>';
+}
+function scoreHistoryChart(history) {
+  if (!history || !history.length) return "";
+  const W = 720, H = 150, PADX = 36, PADY = 20;
+  const xAt = i => PADX + (history.length === 1 ? (W - 2 * PADX) / 2 : i * (W - 2 * PADX) / (history.length - 1));
+  const yAt = v => H - PADY - (H - 2 * PADY) * Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="background:var(--panel2);border:1px solid var(--border);border-radius:8px">';
+  [0, 25, 50, 75, 100].forEach(v => {
+    const y = yAt(v);
+    svg += '<line x1="' + PADX + '" y1="' + y + '" x2="' + (W - PADX) + '" y2="' + y + '" stroke="#222a38"></line><text x="6" y="' + (y + 3) + '" font-size="9" fill="#8b93a5">' + v + '</text>';
+  });
+  svg += '<polyline fill="none" stroke="#3fb950" stroke-width="2" points="' + history.map((h, i) => xAt(i) + "," + yAt(h.score)).join(" ") + '"></polyline>';
+  history.forEach((h, i) => {
+    const x = xAt(i), y = yAt(h.score);
+    svg += '<circle cx="' + x + '" cy="' + y + '" r="3.5" fill="#3fb950"><title>' + esc(trendLabel(h.file)) + '：' + h.score + '</title></circle>';
+    svg += '<text x="' + x + '" y="' + (y - 8) + '" font-size="9" fill="#e6e9ef" text-anchor="middle">' + h.score + '</text>';
+    svg += '<text x="' + x + '" y="' + (H - 6) + '" font-size="9" fill="#8b93a5" text-anchor="middle">' + esc(trendLabel(h.file)) + '</text>';
+  });
+  svg += "</svg>";
+  return '<div class="panel" style="margin-bottom:0"><div class="panel-head"><h3>综合分随版本变化</h3><span class="muted" style="font-size:11px">只替换端到端项，其他三项保持不变</span></div>' + svg + '</div>';
+}
+
 function renderEffect(effect) {
   if (!effect) return "";
   const dims = effect.dimensions || [];
@@ -944,9 +1064,19 @@ function renderEffect(effect) {
   const pct = effect.score == null ? 0 : effect.score;
   const ring = "conic-gradient(var(--accent) 0% " + pct + "%, #222a38 " + pct + "% 100%)";
   const untested = (effect.untested || []).map(u => '<span class="badge amber" title="' + esc(u.hint) + '">' + esc(u.label) + '：未验证</span>').join(" ");
+  const gap = effect.gap_to_80;
+  let gapHtml = "";
+  if (gap && gap.missing) {
+    gapHtml = '<div class="effect-note">距离 ' + gap.target + ' 分还差 <b style="color:var(--fg)">' + gap.missing + '</b> 分，单靠一项补足：' +
+      (gap.options || []).map(o => '<span class="badge amber" style="margin-left:4px">把「' + esc(o.label) + '」提到 ' + o.needed + '%</span>').join(" ") + '</div>';
+  } else if (effect.score != null && effect.score >= 80) {
+    gapHtml = '<div class="effect-note" style="color:var(--green)">已达到 80 分目标线</div>';
+  }
   return '<div class="panel"><div class="panel-head"><h3>系统效果（当前）</h3><span class="muted" style="font-size:11px">已测 4 项加权；目标为建议门槛</span></div>' +
     '<div class="effect-top"><div class="effect-ring" style="background:' + ring + '"><div class="effect-inner"><span class="num">' + esc(score) + '</span><span class="lbl">/100 · ' + esc(effect.grade) + '</span></div></div>' +
     '<div class="effect-dims">' + (dimHtml || '<div class="empty">还没有可用的评测结果</div>') + '</div></div>' +
+    '<div class="charts" style="margin-top:12px">' + radarChart(effect.radar) + scoreHistoryChart(effect.score_history) + '</div>' +
+    gapHtml +
     '<div class="effect-note">找得到 25% · 答得对 35% · 不乱说 20% · 换个说法 20%；自动学习 / 纠错未计入（还没有真实数据验证）</div>' +
     '<div class="effect-untested">' + untested + '</div></div>';
 }
