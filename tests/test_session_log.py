@@ -368,3 +368,27 @@ class TestPruneAndDirectoryFilter:
         assert "keep 问题" in content and "drop 问题" not in content
         state = json.loads((sdir / ".archive-state.json").read_text())
         assert not any(k.startswith("drop:") for k in state["entries"])
+
+
+class TestBackfillDSH:
+    def test_backfill_dsh_extracts_visible_text_and_turns(self, tmp_path):
+        from compression import zstd
+        from sisyphus.memory.session_log import backfill_dsh_sessions
+        events = [
+            {"type": "session", "id": "session-test", "createdAt": 1767000000000, "cwd": "/tmp"},
+            {"type": "user/message", "seq": 1, "time": 1767000000000,
+             "data": {"content": [{"type": "text", "text": "DSH 问题"}], "id": "u1"}},
+            {"type": "assistant/message", "seq": 2, "time": 1767000005000,
+             "data": {"message": {"content": [{"type": "reasoning", "text": "hidden"},
+                                               {"type": "text", "text": "DSH 回答"}]}}},
+            {"type": "turn/end", "seq": 3, "time": 1767000006000, "data": {"turn": 1}},
+        ]
+        path = tmp_path / "sessions" / "proj" / "session-test" / "session.v4.jsonl.zstd"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(zstd.compress("\n".join(json.dumps(e, ensure_ascii=False) for e in events).encode("utf-8")))
+        out = backfill_dsh_sessions(sessions_dir=tmp_path / "archive", dsh_root=tmp_path / "sessions")
+        assert out["sessions"] == 1 and out["archived_turns"] == 1
+        content = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "archive").glob("*.md"))
+        assert "DSH 问题" in content and "DSH 回答" in content and "hidden" not in content
+        again = backfill_dsh_sessions(sessions_dir=tmp_path / "archive", dsh_root=tmp_path / "sessions")
+        assert again["archived_turns"] == 0

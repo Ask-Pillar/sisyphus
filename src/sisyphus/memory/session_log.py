@@ -518,13 +518,84 @@ def prune_archive_sessions(sessions_dir: Optional[Path], session_ids: Any) -> Di
     return {"removed_turns": removed, "files": sorted(touched)}
 
 
+def _read_dsh_session(path: Path) -> str:
+    """Decode a DSH session.v4.jsonl.zstd file (Python 3.14 stdlib zstd or zstandard)."""
+    try:
+        from compression import zstd  # Python 3.14+
+        return zstd.decompress(path.read_bytes()).decode("utf-8", "ignore")
+    except ImportError:
+        try:
+            import zstandard  # optional fallback
+            return zstandard.ZstdDecompressor().decompress(path.read_bytes()).decode("utf-8", "ignore")
+        except Exception as exc:
+            raise RuntimeError("zstd support is required to read DSH sessions") from exc
+
+
+def backfill_dsh_sessions(sessions_dir: Optional[Path] = None, dsh_root: Optional[Path] = None,
+                          max_sessions: Optional[int] = None) -> Dict[str, Any]:
+    """Import DSH desktop sessions (~/.dsh/sessions/*/*/session.v4.jsonl.zstd) into the archive.
+
+    Only visible user/assistant text is kept (reasoning/tool events are skipped); turns are
+    closed at turn/end, and archive_messages() dedupes by message ids, so reruns are idempotent.
+    """
+    sdir = Path(sessions_dir).expanduser() if sessions_dir else sessions_dir_from_memory()
+    root = Path(dsh_root).expanduser() if dsh_root else Path.home() / ".dsh" / "sessions"
+    files = sorted(root.glob("*/*/session.v4.jsonl.zstd"))
+    if max_sessions:
+        files = files[-max_sessions:]
+    totals: Dict[str, Any] = {"sessions": 0, "archived_turns": 0, "files": set(), "skipped": 0}
+    for path in files:
+        try:
+            text = _read_dsh_session(path)
+        except Exception:
+            totals["skipped"] += 1
+            continue
+        session_id = path.parent.name
+        messages: List[Dict[str, Any]] = []
+        for line in text.splitlines():
+            try:
+                event = json.loads(line)
+            except Exception:
+                continue
+            etype = event.get("type")
+            data = event.get("data") or {}
+            ts = event.get("time")
+            if etype == "session":
+                session_id = str(event.get("id") or session_id)
+            elif etype == "user/message":
+                body = _content_text(data.get("content"))
+                if body:
+                    messages.append({
+                        "id": str(data.get("id") or f"dsh-{event.get('seq')}"), "role": "user",
+                        "content": [{"type": "text", "text": body}], "time": {"created": ts},
+                    })
+            elif etype == "assistant/message":
+                message = data.get("message") or {}
+                body = _content_text(message.get("content"))
+                if body:
+                    messages.append({
+                        "id": f"dsh-{session_id}-{event.get('seq')}", "role": "assistant",
+                        "content": [{"type": "text", "text": body}], "time": {"created": ts},
+                    })
+            elif etype == "turn/end":
+                messages.append({"type": "idle", "time": {"created": ts}})
+        if messages:
+            messages.append({"type": "idle"})
+        result = archive_messages(messages, session_id=session_id, sessions_dir=sdir)
+        totals["sessions"] += 1
+        totals["archived_turns"] += int(result.get("archived", 0))
+        totals["files"].update(result.get("files", []))
+    totals["files"] = sorted(totals["files"])
+    return totals
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Tiny CLI: `ingest` (JSON messages on stdin) or `search <query>`."""
     import argparse
     import sys
 
     parser = argparse.ArgumentParser(description="Sisyphus raw session archive")
-    parser.add_argument("command", choices=["ingest", "search", "backfill-opencode", "prune"])
+    parser.add_argument("command", choices=["ingest", "search", "backfill-opencode", "backfill-dsh", "prune"])
     parser.add_argument("query", nargs="?", default="")
     parser.add_argument("--session", default="")
     parser.add_argument("--limit", type=int, default=5)
@@ -534,7 +605,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--include-children", action="store_true")
     parser.add_argument("--max-sessions", type=int, default=None)
     parser.add_argument("--directory", default=None, help="only sessions under this directory prefix")
-    parser.add_argument("--session", action="append", default=[], help="session id to prune (repeatable)")
+    parser.add_argument("--prune-session", action="append", default=[], help="session id to prune (repeatable)")
+    parser.add_argument("--dsh-root", default=None, help="DSH sessions root (default ~/.dsh/sessions)")
     args = parser.parse_args(argv)
 
     sdir = Path(args.sessions_dir).expanduser() if args.sessions_dir else None
@@ -546,8 +618,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                                       directory_prefix=args.directory)
         sys.stdout.write(json.dumps(totals, ensure_ascii=False) + "\n")
         return 0
+    if args.command == "backfill-dsh":
+        totals = backfill_dsh_sessions(sessions_dir=sdir,
+                                       dsh_root=Path(args.dsh_root) if args.dsh_root else None,
+                                       max_sessions=args.max_sessions)
+        sys.stdout.write(json.dumps(totals, ensure_ascii=False) + "\n")
+        return 0
     if args.command == "prune":
-        result = prune_archive_sessions(sdir, args.session)
+        result = prune_archive_sessions(sdir, args.prune_session)
         sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
         return 0
     if args.command == "ingest":
