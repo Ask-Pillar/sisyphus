@@ -25,7 +25,7 @@ sisyphus/
 │   ├── agent/hooks.py     ← 旧版个人池钩子（~/.omo/personal，非默认）
 │   ├── cli/               ← tree_cmd 等辅助 CLI
 │   └── pipeline/          ← 离线睡眠巩固
-├── tests/                 ← pytest 回归测试（536 passed）
+├── tests/                 ← pytest 回归测试（537 passed）
 └── docs/                  ← ADR、调研、规划（含 3 个未跟踪 HTML，勿提交）
 ```
 
@@ -104,6 +104,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 - `python3 -m sisyphus.memory.session_log backfill-dsh` 把 DSH 桌面会话（`~/.dsh/sessions/*/*/session.v4.jsonl.zstd`，Python 3.14 `compression.zstd` 解码）回填到同一归档；2026-12-31 已回填 9 个会话 / 100 轮，只保留 user/assistant 可见文本。
 - `python3 -m sisyphus.memory.candidates extract --limit N [--since DATE] [--incremental] [--no-verify]` 用离线 LLM 从归档轮次抽取候选到 `~/.omo/candidates/candidates.jsonl`；默认只生成 `pending`，加 `--apply` 才会把通过验证门的候选写入 MemoryStore；`--incremental` 按 `extract-state.json` 跳过已处理轮次。
 - 二次校验（默认开启）：引文未逐字命中原文时，再让 LLM 以 strict verifier 身份从原轮次里找逐字引文；找到才转为 pending（verified 计数），找不到/不支持则保持 rejected。`--no-verify` 可关闭。
+- 2026-12-31 二次校验真实 12 轮：2 条候选被 verifier 救回为 pending（逐字引文：dsh-model-smart-switch 错误码、OpenCode Bridge 免费额度按公网 IP），1 条 rejected；候选库 24 条（3 promoted / 5 pending / 16 rejected）。
 - `python3 -m sisyphus.memory.auto_learn [--limit N] [--sleep 2] [--apply]`：一次性流水线（回填 OpenCode+DSH 新会话 → 增量抽取 → 可选晋升）。
 - 已安装 launchd `com.landon.sisyphus-autolearn`：每 1800 秒运行 `scripts/auto_learn.sh --limit 12 --sleep 5`（不自动 --apply，只排队候选），日志 `~/.omo/logs/auto_learn.log`；LLM 配置在 `~/.omo/llm.json`（600 权限）。
 - 2026-12-31 真实 13 轮抽取审计：4 pending / 7 rejected（模型引文常被拼接/改写，被逐字引文门拒绝；另会把进度报告/计划当候选，已加 progress/plan 拒绝模式）；冲突演练后 3 个 pending 变 conflict、1 个计划候选被拒，0 自动入库。
@@ -116,7 +117,7 @@ Gate results (e.g. `P3: 83% @1 PASS`) must be documented in a follow-up `verify`
 
 ```
 cd /Users/landon/PycharmProjects/workspace/sisyphus
-python3 -m pytest -q          # 当前 536 passed
+python3 -m pytest -q          # 当前 537 passed
 ```
 
 - 测试通过 `SISYPHUS_MEMORY_DIR`（`tests/conftest.py` autouse fixture）隔离到临时目录，绝不读写真实 `~/.omo/memory`。
