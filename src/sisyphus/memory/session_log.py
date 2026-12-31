@@ -462,6 +462,14 @@ def backfill_opencode_db(
         conn.close()
 
 
+def find_session_turns(sessions_dir: Optional[Path], session_id: str, limit: int = 60) -> List[Dict[str, str]]:
+    """Return archived turns for one session id (most recent last)."""
+    from sisyphus.memory.candidates import iter_archive_turns
+
+    turns = [t for t in iter_archive_turns(sessions_dir) if t.get("session_id") == session_id]
+    return turns[-limit:] if limit else turns
+
+
 def prune_archive_sessions(sessions_dir: Optional[Path], session_ids: Any) -> Dict[str, Any]:
     """Remove archived turns belonging to the given session ids (e.g. temp test sessions)."""
     ids = {str(s) for s in session_ids}

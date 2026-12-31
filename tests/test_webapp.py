@@ -61,6 +61,11 @@ def test_webapp_endpoints(tmp_path):
         assert overview["archive"]["turns"] == 1
         assert overview["candidates"]["total"] == 1
         assert overview["evals"][0]["file"] == "e.json"
+        assert "mtime" in overview["evals"][0]
+        graph = _get(port, "/api/graph")
+        assert len(graph["nodes"]) >= 1
+        sess = _get(port, "/api/session?id=s1")
+        assert len(sess["turns"]) == 1
         memories = _get(port, "/api/memories?q=Electron")
         assert memories["memories"] and memories["memories"][0]["title"] == "Electron 固定 43.0.0"
         detail = _get(port, "/api/memory/" + memories["memories"][0]["id"])

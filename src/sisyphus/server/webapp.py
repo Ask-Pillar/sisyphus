@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse
 
 from sisyphus.memory.store import MemoryStore
 from sisyphus.memory.refined import RefinedStore
-from sisyphus.memory.session_log import search_sessions, sessions_dir_from_memory
+from sisyphus.memory.session_log import find_session_turns, search_sessions, sessions_dir_from_memory
 from sisyphus.memory.candidates import (
     candidates_dir as default_candidates_dir,
     load_candidates,
@@ -95,7 +95,8 @@ def _load_evals(repo_root: Path) -> List[Dict[str, Any]]:
             except Exception:
                 continue
             if isinstance(data, dict) and isinstance(data.get("summary"), dict):
-                results.append({"file": path.name, "summary": data["summary"]})
+                mtime = datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat()
+                results.append({"file": path.name, "summary": data["summary"], "mtime": mtime})
     return results
 
 
@@ -166,6 +167,44 @@ class State:
             })
         return out
 
+
+    def graph(self) -> Dict[str, Any]:
+        memories = self.store.list() + self.refined.list_refined()
+        by_id = {m.id: m for m in memories}
+        nodes = [{
+            "id": m.id, "title": (m.title or "")[:48], "type": (m.types or [""])[0],
+            "importance": m.importance, "status": m.status,
+        } for m in memories]
+        edges: List[Dict[str, Any]] = []
+        seen = set()
+        def add(a, b, kind, **extra):
+            if a not in by_id or b not in by_id or a == b:
+                return
+            key = tuple(sorted((a, b)))
+            if key in seen:
+                return
+            seen.add(key)
+            edges.append({"source": a, "target": b, "kind": kind, **extra})
+        for m in memories:
+            for target in (m.evidence or []):
+                add(m.id, target, "evidence")
+            for link in (m.links or []):
+                add(m.id, link, "link")
+            if m.supersedes:
+                add(m.id, m.supersedes, "supersede")
+        tag_map: Dict[str, List[str]] = {}
+        for m in memories:
+            for tag in (m.tags or []):
+                tag_map.setdefault(tag, []).append(m.id)
+        for tag, ids in tag_map.items():
+            if 2 <= len(ids) <= 8:
+                for i in range(len(ids)):
+                    for j in range(i + 1, len(ids)):
+                        if len(edges) >= 500:
+                            break
+                        add(ids[i], ids[j], "tag", tag=tag)
+        return {"nodes": nodes, "edges": edges}
+
     def memory(self, mem_id: str) -> Optional[Dict[str, Any]]:
         m = self.store.get(mem_id) or self.refined.get(mem_id)
         if m is None:
@@ -232,6 +271,12 @@ def make_handler(state: State):
                 return self._json({"results": search_sessions(q, limit=20, days=days_i, sessions_dir=state.sessions_dir)})
             if path == "/api/evals":
                 return self._json({"evals": _load_evals(state.repo_root)})
+            if path == "/api/graph":
+                return self._json(state.graph())
+            if path == "/api/session":
+                sid = (query.get("id") or [""])[0]
+                turns = find_session_turns(state.sessions_dir, sid, limit=60) if sid else []
+                return self._json({"session_id": sid, "turns": turns})
             return self._json({"error": "not found"}, 404)
 
         def do_POST(self):  # noqa: N802
@@ -420,6 +465,7 @@ mark{background:rgba(210,153,34,.35);color:var(--fg);border-radius:2px;padding:0
     <div class="brand"><div class="logo">S</div><div><div class="name">Sisyphus</div><div class="tag">记忆系统控制台</div></div></div>
     <button class="nav-item active" data-page="overview"><span class="ico">◈</span>概览</button>
     <button class="nav-item" data-page="memories"><span class="ico">▤</span>记忆</button>
+    <button class="nav-item" data-page="graph"><span class="ico">◎</span>关系图谱</button>
     <button class="nav-item" data-page="candidates"><span class="ico">◍</span>候选审核<span class="nav-badge hidden" id="cand-badge"></span></button>
     <button class="nav-item" data-page="archive"><span class="ico">◫</span>会话归档</button>
     <button class="nav-item" data-page="evals"><span class="ico">◔</span>评测</button>
@@ -486,6 +532,7 @@ function setPage(page) {
   const meta = {
     overview: ["概览", "记忆系统整体状态与最近活动"],
     memories: ["记忆", "搜索、筛选、查看完整内容与证据"],
+    graph: ["关系图谱", "记忆之间的证据 / 标签 / 取代关系（点击节点查看详情）"],
     candidates: ["候选审核", "自动抽取的候选记忆，人工确认后才写入精选库"],
     archive: ["会话归档", "原始对话轮次全文搜索"],
     evals: ["评测", "各项基准与端到端评测结果"]
@@ -495,6 +542,7 @@ function setPage(page) {
   $("#content").innerHTML = '<div class="empty">加载中…</div>';
   if (page === "overview") loadOverview();
   else if (page === "memories") loadMemoriesPage();
+  else if (page === "graph") loadGraphPage();
   else if (page === "candidates") loadCandidatesPage();
   else if (page === "archive") loadArchivePage();
   else if (page === "evals") loadEvalsPage();
@@ -609,6 +657,7 @@ async function loadOverview() {
     kpi("评测", (o.evals || []).length, "evals/*.json") + '</div>';
   html += '<div class="charts">' + typeDonut(o.by_type) + dailyBars(o.daily_archive || [], o.daily_memories || []) + '</div>';
   html += '<div class="panel"><div class="panel-head"><h3>最新评测</h3><button class="link" id="to-evals">全部 →</button></div><div class="eval-cards">' + evalHighlights(o.evals || []) + '</div></div>';
+  html += trendChart(o.evals || []);
   html += '<div class="panel"><div class="panel-head"><h3>最近更新</h3><button class="link" id="to-memories">全部 →</button></div>' +
     ((o.recent_memories || []).map(memRow).join("") || '<div class="empty">暂无记忆</div>') + '</div>';
   $("#content").innerHTML = html;
@@ -664,12 +713,30 @@ async function openMemory(id) {
   if (m.ttl_days) kv.push(["TTL", esc(m.ttl_days) + " 天"]);
   if (m.tags && m.tags.length) kv.push(["标签", m.tags.map(t => '<span class="badge">#' + esc(t) + '</span>').join(" ")]);
   let body = '<div class="kv">' + kv.map(x => '<div class="k">' + x[0] + '</div><div class="v">' + x[1] + '</div>').join("") + '</div>';
-  if (m.evidence && m.evidence.length) body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">证据</div>' + m.evidence.map(e => '<blockquote>' + esc(e) + '</blockquote>').join("");
+  if (m.evidence && m.evidence.length) body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">证据</div>' + m.evidence.map(e => /^mem_[a-f0-9]+$/.test(String(e)) ? '<button class="btn" style="margin:2px 4px 2px 0" data-mem="' + esc(e) + '">' + esc(e) + '</button>' : '<blockquote>' + esc(e) + '</blockquote>').join("");
   body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">内容</div><div class="pre">' + esc(m.content || "") + '</div>';
   if (m.links && m.links.length) body += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px">链接</div>' + m.links.map(l => '<span class="badge">' + esc(l) + '</span>').join(" ");
+  const sid = m.session_id || (m.evidence || []).map(e => String(e).split("|")[0]).find(s => s && s.length > 8 && !s.startsWith("mem_"));
+  if (sid) body += '<div style="margin-top:12px"><button class="btn primary" id="btn-session">查看来源会话 ' + esc(sid) + '</button></div><div id="session-view"></div>';
   $("#drawer-body").innerHTML = body;
+  $$("#drawer-body button[data-mem]").forEach(b => b.addEventListener("click", () => openMemory(b.dataset.mem)));
+  if (sid) { const sb = $("#btn-session"); if (sb) sb.addEventListener("click", () => loadSessionInto(sid)); }
   $("#drawer").classList.remove("hidden");
   $("#drawer-backdrop").classList.remove("hidden");
+}
+async function loadSessionInto(sid) {
+  const el = $("#session-view");
+  if (!el) return;
+  el.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const data = await api("/api/session?id=" + encodeURIComponent(sid));
+    const turns = data.turns || [];
+    el.innerHTML = '<div style="font-size:12px;font-weight:600;margin:14px 0 6px">来源会话 ' + esc(sid) + '（' + turns.length + ' 轮）</div>' +
+      (turns.length ? turns.map(t => '<div class="panel" style="margin:8px 0;padding:10px 12px"><div class="muted" style="font-size:11px;margin-bottom:6px">' + esc((t.date || "") + " " + (t.when || "")) + '</div>' +
+        '<div style="font-size:12px;font-weight:600;margin-bottom:4px">User</div><div class="pre" style="max-height:none">' + esc(t.user) + '</div>' +
+        '<div style="font-size:12px;font-weight:600;margin:8px 0 4px">Assistant</div><div class="pre" style="max-height:none">' + esc(t.assistant) + '</div></div>').join("")
+        : '<div class="empty">没有找到该会话的归档</div>');
+  } catch (e) { el.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
 }
 function closeDrawer() { $("#drawer").classList.add("hidden"); $("#drawer-backdrop").classList.add("hidden"); }
 $("#drawer-close").addEventListener("click", closeDrawer);
@@ -750,7 +817,7 @@ async function runArchiveSearch() {
 
 async function loadEvalsPage() {
   const o = await ensureOverview();
-  $("#content").innerHTML = renderEvalPanels(o.evals || []);
+  $("#content").innerHTML = trendChart(o.evals || []) + renderEvalPanels(o.evals || []);
 }
 function renderEvalPanels(evals) {
   if (!evals.length) return '<div class="empty">还没有评测结果文件（evals/*.json）</div>';
@@ -772,6 +839,101 @@ function renderEvalPanels(evals) {
     return '<div class="eval-panel"><h3>' + esc(EVAL_LABELS[e.file] || e.file) + '</h3><div class="metric-grid">' + metrics + '</div>' + byType + '</div>';
   }).join("");
 }
+
+function trendLabel(file) {
+  if (file.includes("nomem")) return "无记忆";
+  if (file.includes("mw_nv")) return "多窗口";
+  if (file.includes("passage_nv")) return "单窗口";
+  if (file.includes("head_nv")) return "整段截断";
+  if (file === "e2e_lme_s_60.json") return "旧 head";
+  return file.replace(".json", "").slice(-12);
+}
+function trendChart(evals) {
+  const files = (evals || []).filter(e => e.summary && typeof e.summary.fact_accuracy === "number")
+    .sort((a, b) => String(a.mtime || "").localeCompare(String(b.mtime || "")));
+  if (!files.length) return "";
+  const points = files.map(e => ({label: trendLabel(e.file), value: e.summary.fact_accuracy, mtime: e.mtime}));
+  const W = 720, H = 170, PADX = 38, PADY = 26;
+  const xAt = i => PADX + (points.length === 1 ? (W - 2 * PADX) / 2 : i * (W - 2 * PADX) / (points.length - 1));
+  const yAt = v => H - PADY - (H - 2 * PADY) * Math.max(0, Math.min(1, v));
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="background:var(--panel2);border:1px solid var(--border);border-radius:8px">';
+  [0, .25, .5, .75, 1].forEach(v => {
+    const y = yAt(v);
+    svg += '<line x1="' + PADX + '" y1="' + y + '" x2="' + (W - PADX) + '" y2="' + y + '" stroke="#222a38" stroke-width="1"></line>';
+    svg += '<text x="6" y="' + (y + 3) + '" font-size="9" fill="#8b93a5">' + Math.round(v * 100) + '%</text>';
+  });
+  svg += '<polyline fill="none" stroke="#6ea8fe" stroke-width="2" points="' + points.map((p, i) => xAt(i) + "," + yAt(p.value)).join(" ") + '"></polyline>';
+  points.forEach((p, i) => {
+    const x = xAt(i), y = yAt(p.value);
+    svg += '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#6ea8fe"><title>' + esc(p.label) + "：" + (p.value * 100).toFixed(1) + '%</title></circle>';
+    svg += '<text x="' + x + '" y="' + (y - 9) + '" font-size="9" fill="#e6e9ef" text-anchor="middle">' + (p.value * 100).toFixed(1) + '%</text>';
+    svg += '<text x="' + x + '" y="' + (H - 7) + '" font-size="9" fill="#8b93a5" text-anchor="middle">' + esc(p.label) + '</text>';
+  });
+  svg += "</svg>";
+  return '<div class="panel"><div class="panel-head"><h3>端到端 fact 准确率趋势</h3><span class="muted" style="font-size:11px">按评测文件生成时间排序</span></div>' + svg + '</div>';
+}
+
+async function loadGraphPage() {
+  let data;
+  try { data = await api("/api/graph"); } catch (e) { $("#content").innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+  const legend = Object.entries(TYPES).filter(([t]) => (data.nodes || []).some(n => n.type === t))
+    .map(([t, x]) => '<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><span class="dot" style="background:' + x[1] + '"></span>' + esc(x[0]) + ' · ' + esc(t) + '</span>').join("");
+  $("#content").innerHTML = '<div class="panel"><div class="panel-head"><h3>记忆关系图谱</h3><span class="muted" style="font-size:11px">' +
+    (data.nodes || []).length + ' 节点 · ' + (data.edges || []).length + ' 边 · 点击节点查看记忆</span></div>' +
+    '<div style="font-size:11px;color:var(--muted);margin-bottom:8px">' + legend + '</div>' +
+    '<div id="graph-wrap" style="height:560px;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:#0d1118;position:relative"><svg id="graph-svg" width="100%" height="560"></svg></div>' +
+    '<div class="bar-legend" style="margin-top:8px"><span><span class="dot" style="background:var(--purple)"></span> 证据</span><span><span class="dot" style="background:#4b5a78"></span> 同标签</span><span><span class="dot" style="background:var(--green)"></span> 链接</span><span><span class="dot" style="background:var(--red)"></span> 取代</span></div></div>';
+  drawGraph(data);
+}
+
+function drawGraph(data) {
+  const wrap = $("#graph-wrap"); const svgEl = $("#graph-svg");
+  if (!svgEl || !wrap) return;
+  const W = wrap.clientWidth || 900, H = 560;
+  const nodes = (data.nodes || []).map((n, i) => {
+    const a = (i / Math.max(1, (data.nodes || []).length)) * Math.PI * 2;
+    return Object.assign({}, n, {x: W / 2 + Math.cos(a) * W * 0.34, y: H / 2 + Math.sin(a) * H * 0.34, vx: 0, vy: 0});
+  });
+  const idx = {}; nodes.forEach((n, i) => { idx[n.id] = i; });
+  const edges = (data.edges || []).filter(e => idx[e.source] !== undefined && idx[e.target] !== undefined);
+  for (let it = 0; it < 260; it++) {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let d2 = dx * dx + dy * dy;
+        if (d2 < 1) { dx = (Math.random() - .5) * 2; dy = (Math.random() - .5) * 2; d2 = dx * dx + dy * dy; }
+        const d = Math.sqrt(d2); const rep = 2400 / d2;
+        a.vx += (dx / d) * rep; a.vy += (dy / d) * rep; b.vx -= (dx / d) * rep; b.vy -= (dy / d) * rep;
+      }
+    }
+    for (const e of edges) {
+      const a = nodes[idx[e.source]], b = nodes[idx[e.target]];
+      const dx = b.x - a.x, dy = b.y - a.y; const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const f = (d - 90) * 0.006;
+      a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+    }
+    for (const n of nodes) { n.vx += (W / 2 - n.x) * 0.002; n.vy += (H / 2 - n.y) * 0.002; n.vx *= 0.82; n.vy *= 0.82; n.x = Math.max(24, Math.min(W - 24, n.x + n.vx)); n.y = Math.max(24, Math.min(H - 24, n.y + n.vy)); }
+  }
+  const edgeColor = {evidence: "#b98cff", tag: "#4b5a78", link: "#3fb950", supersede: "#f85149"};
+  let svg = "";
+  for (const e of edges) {
+    const a = nodes[idx[e.source]], b = nodes[idx[e.target]];
+    const color = edgeColor[e.kind] || "#3a465f";
+    svg += '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + (e.kind === "tag" ? 0.6 : 1) + '" opacity="' + (e.kind === "tag" ? 0.35 : 0.75) + '"></line>';
+  }
+  for (const n of nodes) {
+    const color = (TYPES[n.type] || [])[1] || "#8b949e";
+    const r = 4.5 + Math.min(9, Number(n.importance || 5)) * 0.7;
+    svg += '<g class="gnode" data-id="' + esc(n.id) + '" style="cursor:pointer"><circle cx="' + n.x.toFixed(1) + '" cy="' + n.y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + color + '" stroke="#0d1118" stroke-width="1.5"></circle><title>' + esc(n.title) + '</title></g>';
+    if (Number(n.importance || 0) >= 8) {
+      svg += '<text x="' + n.x.toFixed(1) + '" y="' + (n.y - r - 4).toFixed(1) + '" font-size="9" fill="#8b93a5" text-anchor="middle">' + esc(String(n.title || "").slice(0, 18)) + '</text>';
+    }
+  }
+  svgEl.innerHTML = svg;
+  $$(".gnode", svgEl).forEach(g => g.addEventListener("click", () => openMemory(g.dataset.id)));
+}
+
 
 setPage("overview");
 </script>
